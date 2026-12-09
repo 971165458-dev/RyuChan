@@ -3,7 +3,8 @@ import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { ArrowDown, ArrowUp, ImagePlus, LayoutTemplate, Link2, MessageSquare, Pencil, Text, Trash2, Type } from 'lucide-react'
 import {
-    canUseTutorialUrl, placeTutorialBlock, readTutorial, sectionHasImage, sectionIcons, sectionLayouts, validTutorialColor, writeTutorial,
+    canUseTutorialUrl, paintTutorialText, placeTutorialBlock, readTutorial, remapTutorialColors, sectionHasImage, sectionIcons, sectionLayouts,
+    tutorialTextSegments, validTutorialColor, writeTutorial,
     type SectionIcon, type SectionLayout, type TutorialBlock, type TutorialBlockKind
 } from '../tutorial-blocks'
 import { useWriteStore } from '../stores/write-store'
@@ -93,6 +94,65 @@ function ColorPicker({ label, value, onChange }: {
     )
 }
 
+type SectionDescriptionFields = Pick<TutorialBlock, 'description' | 'descriptionMarks'>
+
+function SectionDescriptionText({ block }: { block: TutorialBlock }) {
+    return (
+        <p className="tutorial-editable" style={{ color: validTutorialColor(block.descriptionColor) }}>
+            {tutorialTextSegments(block.description ?? '', block.descriptionMarks).map(({ text, color }, index) =>
+                color ? <span key={index} style={{ color }}>{text}</span> : text)}
+        </p>
+    )
+}
+
+function SectionDescriptionEditor({ block, onChange }: {
+    block: TutorialBlock
+    onChange: (fields: SectionDescriptionFields) => void
+}) {
+    const [selection, setSelection] = useState({ start: 0, end: 0 })
+    const [color, setColor] = useState('#b91c1c')
+    const description = block.description ?? ''
+    const marks = block.descriptionMarks ?? []
+    const hasSelection = selection.start < selection.end
+
+    function captureSelection(field: HTMLTextAreaElement) {
+        setSelection({ start: field.selectionStart, end: field.selectionEnd })
+    }
+
+    function paint(value?: string) {
+        if (!hasSelection) return
+        onChange({ descriptionMarks: paintTutorialText(marks, selection.start, selection.end, value) })
+    }
+
+    return (
+        <div className="space-y-2">
+            <textarea aria-label="板块内容" placeholder="板块内容" value={description} rows={3}
+                className="textarea textarea-bordered w-full resize-y"
+                onSelect={event => captureSelection(event.currentTarget)}
+                onChange={event => {
+                    const field = event.currentTarget
+                    captureSelection(field)
+                    onChange({ description: field.value, descriptionMarks: remapTutorialColors(marks, description, field.value) })
+                }} />
+            <div className="flex flex-wrap items-center gap-2">
+                <label className="flex min-h-9 items-center gap-2 text-sm">
+                    选中文字颜色
+                    <input type="color" value={color} onChange={event => setColor(event.target.value)}
+                        className="size-8 cursor-pointer rounded border border-base-300 bg-base-100 p-0.5" />
+                </label>
+                <button type="button" className="btn btn-xs" disabled={!hasSelection} onClick={() => paint(color)}>应用颜色</button>
+                <button type="button" className="btn btn-xs btn-ghost" disabled={!hasSelection} onClick={() => paint()}>清除局部颜色</button>
+            </div>
+            <p className="text-xs opacity-75">
+                {hasSelection ? '已选中：' + description.slice(selection.start, selection.end) : '在板块内容中选中文字后，即可应用颜色。'}
+            </p>
+            {marks.length > 0 && <div className="rounded border border-base-300 px-2 py-1" aria-label="颜色预览">
+                <SectionDescriptionText block={block} />
+            </div>}
+        </div>
+    )
+}
+
 export function TutorialEditor({ previewOnly = false, onSave, saving = false }: {
     previewOnly?: boolean
     onSave?: () => void
@@ -148,7 +208,7 @@ export function TutorialEditor({ previewOnly = false, onSave, saving = false }: 
         setChoosingLayout(false)
     }
 
-    function change(id: number, fields: Partial<Pick<TutorialBlock, 'text' | 'url' | 'description' | 'layout' | 'icon' | 'iconUrl' | 'iconAlt' | 'mediaAlt' | 'color' | 'descriptionColor'>>) {
+    function change(id: number, fields: Partial<Pick<TutorialBlock, 'text' | 'url' | 'layout' | 'icon' | 'iconUrl' | 'iconAlt' | 'mediaAlt' | 'color' | 'descriptionColor'> & SectionDescriptionFields>) {
         setDraft(current => current?.block.id === id
             ? { ...current, block: { ...current.block, ...fields, fallback: current.block.fallback ?? current.block.original, original: undefined } }
             : current)
@@ -340,8 +400,9 @@ export function TutorialEditor({ previewOnly = false, onSave, saving = false }: 
                                 {layout && <div className="tutorial-section" data-layout={layout}>
                                     <div className="tutorial-section-copy">
                                         <Editable as="h2" label="板块标题" value={block.text} editable={selected} className="text-xl font-bold" color={block.color} onChange={changeText} />
-                                        <Editable as="p" label="板块内容" value={block.description ?? ''} editable={selected} multiline color={block.descriptionColor}
-                                            onChange={description => change(block.id, { description })} />
+                                        {selected
+                                            ? <SectionDescriptionEditor block={block} onChange={fields => change(block.id, fields)} />
+                                            : <SectionDescriptionText block={block} />}
                                     </div>
                                     {sectionHasImage(layout) && image}
                                     {layout === 'text-icon' && (icon === 'custom'

@@ -18,6 +18,7 @@ export const sectionIcons = {
 
 export type SectionLayout = keyof typeof sectionLayouts
 export type SectionIcon = keyof typeof sectionIcons | 'custom'
+type TutorialTextColor = { start: number; end: number; color: string }
 
 export type TutorialBlock = {
     kind: TutorialBlockKind
@@ -31,6 +32,7 @@ export type TutorialBlock = {
     mediaAlt?: string
     color?: string
     descriptionColor?: string
+    descriptionMarks?: TutorialTextColor[]
     level?: number
     original?: string
     fallback?: string
@@ -78,11 +80,76 @@ function htmlColor(value?: string) {
     return color ? ' style="color:' + color + '"' : ''
 }
 
-function identify(token: Token): Pick<TutorialBlock, 'kind' | 'text' | 'url' | 'level' | 'description' | 'layout' | 'icon' | 'iconUrl' | 'iconAlt' | 'mediaAlt' | 'color' | 'descriptionColor'> {
+export function paintTutorialText(marks: TutorialTextColor[], start: number, end: number, value?: string) {
+    if (start > end) return marks
+    const next: TutorialTextColor[] = []
+    for (const mark of marks) {
+        if (mark.start < start) next.push({ ...mark, end: Math.min(mark.end, start) })
+        if (mark.end > end) next.push({ ...mark, start: Math.max(mark.start, end) })
+    }
+    const color = validTutorialColor(value)
+    if (color && start < end) next.push({ start, end, color })
+    return next.sort((a, b) => a.start - b.start).reduce<TutorialTextColor[]>((result, mark) => {
+        const previous = result.at(-1)
+        if (previous?.end === mark.start && previous.color === mark.color) previous.end = mark.end
+        else result.push(mark)
+        return result
+    }, [])
+}
+
+export function remapTutorialColors(marks: TutorialTextColor[], before: string, after: string) {
+    if (!marks.length || before === after) return marks
+    let start = 0
+    let oldEnd = before.length
+    let newEnd = after.length
+    while (start < Math.min(oldEnd, newEnd) && before[start] === after[start]) start++
+    while (oldEnd > start && newEnd > start && before[oldEnd - 1] === after[newEnd - 1]) {
+        oldEnd--
+        newEnd--
+    }
+    const delta = newEnd - oldEnd
+    const inherited = marks.find(mark => mark.start < start && mark.end > start && mark.end >= oldEnd)
+    const next = marks.flatMap(mark => {
+        const parts: TutorialTextColor[] = []
+        if (mark.start < start) parts.push({ ...mark, end: Math.min(mark.end, start) })
+        if (mark.end > oldEnd) parts.push({ ...mark, start: Math.max(mark.start, oldEnd) + delta, end: mark.end + delta })
+        return parts
+    })
+    return paintTutorialText(next, start, newEnd, inherited?.color)
+}
+
+export function tutorialTextSegments(text: string, marks: TutorialTextColor[] = []) {
+    const segments: { text: string; color?: string }[] = []
+    let offset = 0
+    for (const mark of marks) {
+        if (offset < mark.start) segments.push({ text: text.slice(offset, mark.start) })
+        segments.push({ text: text.slice(mark.start, mark.end), color: validTutorialColor(mark.color) })
+        offset = mark.end
+    }
+    if (offset < text.length) segments.push({ text: text.slice(offset) })
+    return segments
+}
+
+function readSectionDescription(html: string) {
+    let description = ''
+    let offset = 0
+    const marks: TutorialTextColor[] = []
+    for (const span of html.matchAll(/<span style="color:(#[a-f0-9]{6})">((?:[^<]|<br>)*)<\/span>/g)) {
+        description += decodeSectionText(html.slice(offset, span.index))
+        const start = description.length
+        description += decodeSectionText(span[2])
+        if (description.length > start) marks.push({ start, end: description.length, color: span[1] })
+        offset = span.index + span[0].length
+    }
+    description += decodeSectionText(html.slice(offset))
+    return { description, descriptionMarks: marks.length ? marks : undefined }
+}
+
+function identify(token: Token): Pick<TutorialBlock, 'kind' | 'text' | 'url' | 'level' | 'description' | 'layout' | 'icon' | 'iconUrl' | 'iconAlt' | 'mediaAlt' | 'color' | 'descriptionColor' | 'descriptionMarks'> {
     if (token.type === 'html') {
         const section = /^<section class="tutorial-section"><h2>([^<]*)<\/h2>(?:<p>((?:[^<]|<br>)*)<\/p>)?<\/section>\s*$/.exec(token.raw)
         if (section) return { kind: 'section', text: decodeSectionText(section[1]), description: decodeSectionText(section[2] ?? '') }
-        const layoutSection = /^<section class="tutorial-section" data-layout="(text|text-image|image-text|text-icon)"><div class="tutorial-section-copy"><h2(?: style="color:(#[a-f0-9]{6})")?>([^<]*)<\/h2><p(?: style="color:(#[a-f0-9]{6})")?>((?:[^<]|<br>)*)<\/p><\/div>(.*?)<\/section>\s*$/.exec(token.raw)
+        const layoutSection = /^<section class="tutorial-section" data-layout="(text|text-image|image-text|text-icon)"><div class="tutorial-section-copy"><h2(?: style="color:(#[a-f0-9]{6})")?>([^<]*)<\/h2><p(?: style="color:(#[a-f0-9]{6})")?>((?:[^<]|<br>|<span style="color:#[a-f0-9]{6}">(?:[^<]|<br>)*<\/span>)*)<\/p><\/div>(.*?)<\/section>\s*$/.exec(token.raw)
         if (layoutSection) {
             const layout = layoutSection[1] as SectionLayout
             const media = layoutSection[6]
@@ -96,7 +163,7 @@ function identify(token: Token): Pick<TutorialBlock, 'kind' | 'text' | 'url' | '
                 || (layout === 'text-icon' && (icon || customIsValid)) || (layout === 'text' && !media)) {
                 return {
                     kind: 'section', layout, color: layoutSection[2], text: decodeSectionText(layoutSection[3]),
-                    descriptionColor: layoutSection[4], description: decodeSectionText(layoutSection[5]),
+                    descriptionColor: layoutSection[4], ...readSectionDescription(layoutSection[5]),
                     url: url || undefined, mediaAlt: image ? decodeSectionText(image[2]) : undefined,
                     icon: customIsValid ? 'custom' : icon ? icon[1] as SectionIcon : undefined,
                     iconUrl: customIsValid ? iconUrl || undefined : undefined,
@@ -214,10 +281,15 @@ function format(block: TutorialBlock) {
     if (block.kind === 'section') {
         if (!text) return ''
         const title = encodeSectionText(block.text.trim().replace(/\n+/g, ' '))
-        const description = encodeSectionText(block.description?.trim() ?? '').replace(/\n/g, '<br>')
+        const marks = block.descriptionMarks
+        const body = block.description ?? ''
+        const description = tutorialTextSegments(marks?.length ? body : body.trim(), marks).map(segment => {
+            const text = encodeSectionText(segment.text).replace(/\n/g, '<br>')
+            return segment.color ? '<span' + htmlColor(segment.color) + '>' + text + '</span>' : text
+        }).join('')
         const layout = block.layout ?? 'text'
         const descriptionColor = htmlColor(block.descriptionColor)
-        if (layout === 'text' && !color && !descriptionColor) {
+        if (layout === 'text' && !color && !descriptionColor && !marks?.length) {
             return '<section class="tutorial-section"><h2>' + title + '</h2>'
                 + (description ? '<p>' + description + '</p>' : '') + '</section>'
         }
