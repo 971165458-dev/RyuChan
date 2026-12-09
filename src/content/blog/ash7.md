@@ -29,8 +29,8 @@ badge: ''
 
 -----------------
 
-<section class="tutorial-section" data-layout="text-image"><div class="tutorial-section-copy"><h2>点击按钮下载小火箭</h2><p><br><a title="教程按钮" href="https://apps.apple.com/us/app/shadowrocket/id932747118">打开 App Store 下载</a><br><br>特殊情况处理：<br>  A. 如果提示 "目前您所在国家或地区尚不提供此 App"：<br>      划掉 AppStore 后台，重新打开<br><br>  B. 如果显示 US$3.99：<br>      确保登录的是我们提供的账号，直接购买即可。<br>      不需要填付款方式，我们付钱。</p></div><img class="tutorial-section-media" src="/images/ash7/0e135305cf0a380c.jpg" alt="" loading="lazy"></section>
+<section class="tutorial-section" data-layout="text-image"><div class="tutorial-section-copy"><h2>点击按钮下载小火箭</h2><p><br><a title="教程按钮" href="https://apps.apple.com/us/app/shadowrocket/id932747118">打开 App Store 下载</a><br><br>特殊情况处理：<br>  A. 如果提示 "目前您所在国家或地区尚不提供此 App"：<br>      划掉 AppStore 后台，重新打开<br><br>  B. 如果显示 US$3.99：<br>      确保登录的是我们提供的账号，直接购买即可。<br>      不需要填付款方式，我们付钱。</p></div><img class="tutorial-section-media" src="/images/ash7/a34a5d8a7eaf721f.jpg" alt="" loading="lazy"></section>
 
 ---
 
-<section class="tutorial-section" data-layout="text-image"><div class="tutorial-section-copy"><h2>点击按钮下载纸飞机</h2><p><br><a title="教程按钮" href="https://apps.apple.com/us/app/telegram-messenger/id686449807">打开 App Store 下载</a><br>      <br><span style="color:#ff0000">这很重要，一定要做：<br><br>下载完成后，立刻退出登录 我们提供的共享 Apple ID<br><br>打开设置 → 顶部 Apple 账户 →【媒体与购买项目】→【退出登录】，不要退出整个 Apple 账户。<br><br>（可参照上方第 1步图片）</span></p></div><img class="tutorial-section-media" src="/images/ash7/eab59983018d1841.png" alt="" loading="lazy"></section>
+<section class="tutorial-section" data-layout="text-image"><div class="tutorial-section-copy"><h2>点击按钮下载纸飞机</h2><p><br><a title="教程按钮" href="https://apps.apple.com/us/app/telegram-messenger/id686449807">打开 App Store 下载</a><br>      <br><span style="color:#ff0000">这很重要，一定要做：<br><br>下载完成后，立刻退出登录 我们提供的共享 Apple ID<br><br>打开设置 → 顶部 Apple 账户 →【媒体与购买项目】→【退出登录】，不要退出整个 Apple 账户。<br><br>（可参照上方第 1步图片）</span></p></div><img class="tutorial-section-media" src="/images/ash7/c2aed24d0b63a856.png" alt="" loading="lazy"></section>
