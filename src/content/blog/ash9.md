@@ -10,57 +10,25 @@ tags: []
 categories: []
 badge: Pin
 ---
-# 购买账号后必看
+---
+
+<section class="tutorial-section" data-layout="text"><div class="tutorial-section-copy"><h2 style="text-align:center">安卓用户</h2><p style="text-align:center"><span style="color:#ff0000">保存这个网站即可免费下载软件</span></p></div></section>
+
+<section class="tutorial-section" data-layout="text"><div class="tutorial-section-copy"><h2 style="text-align:center">苹果用户</h2><p style="text-align:center"><span style="color:#ff0000">免费提供一次外区ID，后期需要ID下载10r，推荐直接购买独享ID</span></p></div></section>
+
+<section class="tutorial-section" data-layout="text"><div class="tutorial-section-copy"><h2 style="text-align:center">免责声明</h2><p>本站商品仅供学习测试使用，请勿使用本站商品从事违法活动，否则一经发现，后果自负，本站将配合相关部门打击！</p></div></section>
 
 ---
 
-所有账号购买后都有提供一次免费下载。
----
-（安卓用户）保存这个网站可以免费下载。
----
-（苹果用户）第一次提供的ID把需要的软件下载了，后续需要ID下载10r
----
+<section class="tutorial-section" data-layout="text"><div class="tutorial-section-copy"><h2 style="text-align:center">购买须知</h2><p style="text-align:left">收到账号后请第一时间修改密码。<br><br>踢出其它设备防止被扫。<br><br>订单不定时清理，请自行妥善保管卡密。<br><br>所有账号包售后，成功登录即视为账号正常。<br><br>人为操作导致封禁等等均不提供售后（以售出时间为准，标注售后时间的除外）。</p></div></section>
 
 ---
 
-关于售后
------------------
+<section class="tutorial-section" data-layout="text"><div class="tutorial-section-copy"><h2 style="text-align:center">售后条款</h2><p style="text-align:left"><span style="color:#ff0000">在规定期间内被冻结，在规定期间内封禁，特殊账号除外均有售后。<br><br>商品非登录问题恕不退换，其它业务请自行测试。本站所有账号保证可正常使用，购买代表你同意本站全部条款。</span></p></div></section>
+
+<section class="tutorial-section" data-layout="text"><div class="tutorial-section-copy"><h2 style="text-align:center">退款政策</h2><p>产品未使用且存在质量问题，联系客服核实后全额退款。</p></div></section>
+
+<section class="tutorial-section" data-layout="text"><div class="tutorial-section-copy"><h2 style="text-align:center">不退款情况</h2><p style="text-align:left">买错，不会操作但产品质量过关。已使用，其他非产品问题。<br><br><span style="color:#ff0000">如有任何问题或需求请联系客服处理。</span></p></div></section>
 
 ---
 
-什么情况下可以售后
----
-1.在规定期间内被冻结。
-
-2.在规定期间内封禁。
-
-3.在规定期间内违规。
-
-以上属于售后范围内（特殊账号除外，如GPT）
----
-
----
-
-什么情况下不能售后
----
-1.账号登陆后没有修改邮箱，密码，删除密钥和添加密钥等，导致账号被踢出的。
-
-2.更换设备没有提前登陆新设备。
-
-3.违反平台规则导致被禁言。
-
-4.自己没有保存好账号密码。（定期会清理聊天记录）
-
-5.超出售后时间范围。
-
-以上问题均不受理售后
----
-
----
-
-所有教程都非常详细
----
-按照教程去操作绝对不会错
----
-（懒的看教程的可以找售后客服手把手指导10r）
----
