@@ -19,7 +19,9 @@ export const sectionIcons = {
 export type SectionLayout = keyof typeof sectionLayouts
 export type SectionIcon = keyof typeof sectionIcons | 'custom'
 export type SectionTextAlign = 'left' | 'center' | 'right'
-type TutorialTextColor = { start: number; end: number; color: string }
+type TextRange = { start: number; end: number }
+type TutorialTextColor = TextRange & { color: string }
+type TutorialTextLink = TextRange & { url: string }
 
 export type TutorialBlock = {
     kind: TutorialBlockKind
@@ -34,6 +36,7 @@ export type TutorialBlock = {
     color?: string
     descriptionColor?: string
     descriptionMarks?: TutorialTextColor[]
+    descriptionLinks?: TutorialTextLink[]
     titleAlign?: SectionTextAlign
     descriptionAlign?: SectionTextAlign
     level?: number
@@ -87,7 +90,9 @@ function htmlTextStyle(value?: string, align?: SectionTextAlign) {
 }
 
 const sectionTextStyle = /(?: style="(color:#[a-f0-9]{6}(?:;text-align:(?:left|center|right))?|text-align:(?:left|center|right))")?/.source
-const layoutSectionPattern = new RegExp(String.raw`^<section class="tutorial-section" data-layout="(text|text-image|image-text|text-icon)"><div class="tutorial-section-copy"><h2${sectionTextStyle}>([^<]*)</h2><p${sectionTextStyle}>((?:[^<]|<br>|<span style="color:#[a-f0-9]{6}">(?:[^<]|<br>)*</span>)*)</p></div>(.*?)</section>\s*$`)
+const sectionTextRun = /(?:[^<]|<br>|<span style="color:#[a-f0-9]{6}">(?:[^<]|<br>)*<\/span>)/.source
+const sectionLink = String.raw`<a href="([^"]+)">(${sectionTextRun}*)</a>`
+const layoutSectionPattern = new RegExp(String.raw`^<section class="tutorial-section" data-layout="(text|text-image|image-text|text-icon)"><div class="tutorial-section-copy"><h2${sectionTextStyle}>([^<]*)</h2><p${sectionTextStyle}>((?:${sectionTextRun}|<a href="[^"]+">${sectionTextRun}*</a>)*)</p></div>(.*?)</section>\s*$`)
 
 function readTextStyle(style?: string) {
     return {
@@ -96,24 +101,23 @@ function readTextStyle(style?: string) {
     }
 }
 
-export function paintTutorialText(marks: TutorialTextColor[], start: number, end: number, value?: string) {
+function replaceTextRange<T extends TextRange>(marks: T[], start: number, end: number, value: (mark: T) => string, replacement?: T) {
     if (start > end) return marks
-    const next: TutorialTextColor[] = []
+    const next: T[] = []
     for (const mark of marks) {
         if (mark.start < start) next.push({ ...mark, end: Math.min(mark.end, start) })
         if (mark.end > end) next.push({ ...mark, start: Math.max(mark.start, end) })
     }
-    const color = validTutorialColor(value)
-    if (color && start < end) next.push({ start, end, color })
-    return next.sort((a, b) => a.start - b.start).reduce<TutorialTextColor[]>((result, mark) => {
+    if (replacement && start < end) next.push({ ...replacement, start, end })
+    return next.sort((a, b) => a.start - b.start).reduce<T[]>((result, mark) => {
         const previous = result.at(-1)
-        if (previous?.end === mark.start && previous.color === mark.color) previous.end = mark.end
+        if (previous?.end === mark.start && value(previous) === value(mark)) previous.end = mark.end
         else result.push(mark)
         return result
     }, [])
 }
 
-export function remapTutorialColors(marks: TutorialTextColor[], before: string, after: string) {
+function remapTextRanges<T extends TextRange>(marks: T[], before: string, after: string, value: (mark: T) => string) {
     if (!marks.length || before === after) return marks
     let start = 0
     let oldEnd = before.length
@@ -126,39 +130,95 @@ export function remapTutorialColors(marks: TutorialTextColor[], before: string, 
     const delta = newEnd - oldEnd
     const inherited = marks.find(mark => mark.start < start && mark.end > start && mark.end >= oldEnd)
     const next = marks.flatMap(mark => {
-        const parts: TutorialTextColor[] = []
+        const parts: T[] = []
         if (mark.start < start) parts.push({ ...mark, end: Math.min(mark.end, start) })
         if (mark.end > oldEnd) parts.push({ ...mark, start: Math.max(mark.start, oldEnd) + delta, end: mark.end + delta })
         return parts
     })
-    return paintTutorialText(next, start, newEnd, inherited?.color)
+    return replaceTextRange(next, start, newEnd, value, inherited)
 }
 
-export function tutorialTextSegments(text: string, marks: TutorialTextColor[] = []) {
-    const segments: { text: string; color?: string }[] = []
+export function paintTutorialText(marks: TutorialTextColor[], start: number, end: number, value?: string) {
+    const color = validTutorialColor(value)
+    return replaceTextRange(marks, start, end, mark => mark.color, color ? { start, end, color } : undefined)
+}
+
+export function remapTutorialColors(marks: TutorialTextColor[], before: string, after: string) {
+    return remapTextRanges(marks, before, after, mark => mark.color)
+}
+
+export function linkTutorialText(links: TutorialTextLink[], start: number, end: number, value?: string) {
+    const url = value?.trim()
+    if (url && !canUseTutorialUrl(url, 'link')) return links
+    return replaceTextRange(links, start, end, link => link.url, url ? { start, end, url } : undefined)
+}
+
+export function remapTutorialLinks(links: TutorialTextLink[], before: string, after: string) {
+    return remapTextRanges(links, before, after, link => link.url)
+}
+
+function textRanges<T extends TextRange>(length: number, marks: T[]) {
+    const segments: (TextRange & { mark?: T })[] = []
     let offset = 0
     for (const mark of marks) {
-        if (offset < mark.start) segments.push({ text: text.slice(offset, mark.start) })
-        segments.push({ text: text.slice(mark.start, mark.end), color: validTutorialColor(mark.color) })
+        if (offset < mark.start) segments.push({ start: offset, end: mark.start })
+        segments.push({ start: mark.start, end: mark.end, mark })
         offset = mark.end
     }
-    if (offset < text.length) segments.push({ text: text.slice(offset) })
+    if (offset < length) segments.push({ start: offset, end: length })
     return segments
+}
+
+export function tutorialDescriptionSegments(text: string, marks: TutorialTextColor[] = [], links: TutorialTextLink[] = []) {
+    const colors = textRanges(text.length, marks)
+    let colorIndex = 0
+    return textRanges(text.length, links).map(({ start, end, mark: link }) => {
+        const runs = []
+        while (colorIndex < colors.length) {
+            const { start: colorStart, end: colorEnd, mark } = colors[colorIndex]
+            if (colorStart >= end) break
+            runs.push({ text: text.slice(Math.max(start, colorStart), Math.min(end, colorEnd)), color: validTutorialColor(mark?.color) })
+            if (colorEnd > end) break
+            colorIndex++
+        }
+        return { url: link && canUseTutorialUrl(link.url, 'link') ? link.url : undefined, runs }
+    })
 }
 
 function readSectionDescription(html: string) {
     let description = ''
-    let offset = 0
     const marks: TutorialTextColor[] = []
-    for (const span of html.matchAll(/<span style="color:(#[a-f0-9]{6})">((?:[^<]|<br>)*)<\/span>/g)) {
-        description += decodeSectionText(html.slice(offset, span.index))
-        const start = description.length
-        description += decodeSectionText(span[2])
-        if (description.length > start) marks.push({ start, end: description.length, color: span[1] })
-        offset = span.index + span[0].length
+    const links: TutorialTextLink[] = []
+
+    function appendText(part: string) {
+        let offset = 0
+        for (const span of part.matchAll(/<span style="color:(#[a-f0-9]{6})">((?:[^<]|<br>)*)<\/span>/g)) {
+            description += decodeSectionText(part.slice(offset, span.index))
+            const start = description.length
+            description += decodeSectionText(span[2])
+            const previous = marks.at(-1)
+            if (previous?.end === start && previous.color === span[1]) previous.end = description.length
+            else if (description.length > start) marks.push({ start, end: description.length, color: span[1] })
+            offset = span.index + span[0].length
+        }
+        description += decodeSectionText(part.slice(offset))
     }
-    description += decodeSectionText(html.slice(offset))
-    return { description, descriptionMarks: marks.length ? marks : undefined }
+
+    let offset = 0
+    for (const anchor of html.matchAll(new RegExp(sectionLink, 'g'))) {
+        appendText(html.slice(offset, anchor.index))
+        const start = description.length
+        appendText(anchor[2])
+        const url = decodeSectionText(anchor[1])
+        if (description.length > start && canUseTutorialUrl(url, 'link')) links.push({ start, end: description.length, url })
+        offset = anchor.index + anchor[0].length
+    }
+    appendText(html.slice(offset))
+    return {
+        description,
+        descriptionMarks: marks.length ? marks : undefined,
+        descriptionLinks: links.length ? links : undefined,
+    }
 }
 
 function identify(token: Token): Omit<TutorialBlock, 'separator'> {
@@ -301,15 +361,20 @@ function format(block: TutorialBlock) {
         if (!text) return ''
         const title = encodeSectionText(block.text.trim().replace(/\n+/g, ' '))
         const marks = block.descriptionMarks
+        const links = block.descriptionLinks
         const body = block.description ?? ''
-        const description = tutorialTextSegments(marks?.length ? body : body.trim(), marks).map(segment => {
-            const text = encodeSectionText(segment.text).replace(/\n/g, '<br>')
-            return segment.color ? '<span' + htmlTextStyle(segment.color) + '>' + text + '</span>' : text
+        const hasFormatting = Boolean(marks?.length || links?.length)
+        const description = tutorialDescriptionSegments(hasFormatting ? body : body.trim(), marks, links).map(({ url, runs }) => {
+            const content = runs.map(run => {
+                const value = encodeSectionText(run.text).replace(/\n/g, '<br>')
+                return run.color ? '<span' + htmlTextStyle(run.color) + '>' + value + '</span>' : value
+            }).join('')
+            return url ? '<a href="' + encodeAttribute(url) + '">' + content + '</a>' : content
         }).join('')
         const layout = block.layout ?? 'text'
         const titleStyle = htmlTextStyle(block.color, block.titleAlign)
         const descriptionStyle = htmlTextStyle(block.descriptionColor, block.descriptionAlign)
-        if (layout === 'text' && !titleStyle && !descriptionStyle && !marks?.length) {
+        if (layout === 'text' && !titleStyle && !descriptionStyle && !hasFormatting) {
             return '<section class="tutorial-section"><h2>' + title + '</h2>'
                 + (description ? '<p>' + description + '</p>' : '') + '</section>'
         }

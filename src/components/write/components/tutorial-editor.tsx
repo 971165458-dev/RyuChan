@@ -1,10 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ElementType } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ElementType } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { ArrowDown, ArrowUp, ImagePlus, LayoutTemplate, Link2, MessageSquare, Pencil, Text, Trash2, Type } from 'lucide-react'
 import {
-    canUseTutorialUrl, paintTutorialText, placeTutorialBlock, readTutorial, remapTutorialColors, sectionHasImage, sectionIcons, sectionLayouts,
-    tutorialTextSegments, validTutorialColor, writeTutorial,
+    canUseTutorialUrl, linkTutorialText, paintTutorialText, placeTutorialBlock, readTutorial, remapTutorialColors, remapTutorialLinks,
+    sectionHasImage, sectionIcons, sectionLayouts, tutorialDescriptionSegments, validTutorialColor, writeTutorial,
     type SectionIcon, type SectionLayout, type SectionTextAlign, type TutorialBlock, type TutorialBlockKind
 } from '../tutorial-blocks'
 import { useWriteStore } from '../stores/write-store'
@@ -96,7 +96,7 @@ function ColorPicker({ label, value, onChange }: {
     )
 }
 
-type SectionDescriptionFields = Pick<TutorialBlock, 'description' | 'descriptionMarks'>
+type SectionDescriptionFields = Pick<TutorialBlock, 'description' | 'descriptionMarks' | 'descriptionLinks'>
 
 function AlignmentPicker({ label, value, onChange }: {
     label: string
@@ -117,10 +117,15 @@ function AlignmentPicker({ label, value, onChange }: {
 }
 
 function SectionDescriptionText({ block }: { block: TutorialBlock }) {
+    const segments = tutorialDescriptionSegments(block.description ?? '', block.descriptionMarks, block.descriptionLinks)
     return (
         <p className="tutorial-editable" style={{ color: validTutorialColor(block.descriptionColor), textAlign: block.descriptionAlign }}>
-            {tutorialTextSegments(block.description ?? '', block.descriptionMarks).map(({ text, color }, index) =>
-                color ? <span key={index} style={{ color }}>{text}</span> : text)}
+            {segments.map(({ url, runs }, index) => {
+                const content = runs.map(({ text, color }, run) => color ? <span key={run} style={{ color }}>{text}</span> : text)
+                return url
+                    ? <a key={index} className="link" href={url} target="_blank" rel="noreferrer">{content}</a>
+                    : <Fragment key={index}>{content}</Fragment>
+            })}
         </p>
     )
 }
@@ -131,17 +136,31 @@ function SectionDescriptionEditor({ block, onChange }: {
 }) {
     const [selection, setSelection] = useState({ start: 0, end: 0 })
     const [color, setColor] = useState('#b91c1c')
+    const [linkInput, setLinkInput] = useState<string | null>(null)
     const description = block.description ?? ''
     const marks = block.descriptionMarks ?? []
+    const links = block.descriptionLinks ?? []
     const hasSelection = selection.start < selection.end
+    const selectedLink = hasSelection ? links.find(link => link.start <= selection.start && link.end >= selection.end) : undefined
+    const overlapsLink = hasSelection && links.some(link => link.start < selection.end && link.end > selection.start)
+    const validLink = linkInput !== null && canUseTutorialUrl(linkInput, 'link')
 
     function captureSelection(field: HTMLTextAreaElement) {
-        setSelection({ start: field.selectionStart, end: field.selectionEnd })
+        const { selectionStart: start, selectionEnd: end } = field
+        if (selection.start === start && selection.end === end) return
+        setSelection({ start, end })
+        setLinkInput(null)
     }
 
     function paint(value?: string) {
         if (!hasSelection) return
         onChange({ descriptionMarks: paintTutorialText(marks, selection.start, selection.end, value) })
+    }
+
+    function applyLink(value?: string) {
+        if (!hasSelection) return
+        onChange({ descriptionLinks: linkTutorialText(links, selection.start, selection.end, value) })
+        setLinkInput(null)
     }
 
     return (
@@ -153,7 +172,11 @@ function SectionDescriptionEditor({ block, onChange }: {
                 onChange={event => {
                     const field = event.currentTarget
                     captureSelection(field)
-                    onChange({ description: field.value, descriptionMarks: remapTutorialColors(marks, description, field.value) })
+                    onChange({
+                        description: field.value,
+                        descriptionMarks: remapTutorialColors(marks, description, field.value),
+                        descriptionLinks: remapTutorialLinks(links, description, field.value),
+                    })
                 }} />
             <div className="flex flex-wrap items-center gap-2">
                 <label className="flex min-h-9 items-center gap-2 text-sm">
@@ -164,10 +187,28 @@ function SectionDescriptionEditor({ block, onChange }: {
                 <button type="button" className="btn btn-xs" disabled={!hasSelection} onClick={() => paint(color)}>应用颜色</button>
                 <button type="button" className="btn btn-xs btn-ghost" disabled={!hasSelection} onClick={() => paint()}>清除局部颜色</button>
             </div>
+            <div className="flex flex-wrap items-center gap-2">
+                <button type="button" className="btn btn-xs gap-1" disabled={!hasSelection}
+                    onClick={() => setLinkInput(selectedLink?.url ?? '')}>
+                    <Link2 aria-hidden="true" className="size-3.5" />{selectedLink ? '编辑链接' : '添加链接'}
+                </button>
+                {overlapsLink && <button type="button" className="btn btn-xs btn-ghost" onClick={() => applyLink()}>移除链接</button>}
+            </div>
+            {linkInput !== null && <div className="flex flex-wrap items-end gap-2">
+                <label className="grid min-w-0 flex-1 basis-48 gap-1 text-sm">
+                    链接网址
+                    <input type="text" inputMode="url" className="input input-bordered input-sm w-full" placeholder="https://…"
+                        value={linkInput} onChange={event => setLinkInput(event.target.value)} />
+                </label>
+                <button type="button" className="btn btn-sm" disabled={!validLink}
+                    onClick={() => applyLink(linkInput)}>应用链接</button>
+                <button type="button" className="btn btn-sm btn-ghost" onClick={() => setLinkInput(null)}>取消链接编辑</button>
+                {linkInput.trim() && !validLink && <p className="w-full text-xs text-error">请输入有效网址，例如 https://example.com。</p>}
+            </div>}
             <p className="text-xs opacity-75">
-                {hasSelection ? '已选中：' + description.slice(selection.start, selection.end) : '在板块内容中选中文字后，即可应用颜色。'}
+                {hasSelection ? '已选中：' + description.slice(selection.start, selection.end) : '在板块内容中选中文字后，可以改色或添加链接。'}
             </p>
-            {marks.length > 0 && <div className="rounded border border-base-300 px-2 py-1" aria-label="颜色预览">
+            {(marks.length > 0 || links.length > 0) && <div className="rounded border border-base-300 px-2 py-1" aria-label="文字预览">
                 <SectionDescriptionText block={block} />
             </div>}
         </div>
