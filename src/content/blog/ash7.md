@@ -16,61 +16,19 @@ badge: ''
 本教程全程不需要打开手机设置，不要在手机设置里做任何操作，否则你就离设备锁死越来越近了。
 -----------------
 
-如果你已被坏人锁机勒索，请联系客服，不要交赎金！
------------------
-
 ---
-打开手机【设置】
 
-1）点击顶部的 Apple 账户
-
-2）点击【媒体与购买项目】
-
-3）点击【退出登录】并确认
-
-![](/images/ash7/7db60849afed6574.png)
+<section class="tutorial-section" data-layout="text-image"><div class="tutorial-section-copy"><h2 style="color:#e70d0d">退出当前 App Store 账号</h2><p>打开手机【设置】<br>1.点击顶部的 Apple 账户<br>2.点击【媒体与购买项目】<br>3.点击【退出登录】并确认<br><br>这里只退出【媒体与购买项目】，不要退出整个 Apple 账户，不要退出 iCloud，也不要在设置中登录共享或购买的账号。</p></div><img class="tutorial-section-media" src="/images/ash7/00e8b821a1fec24a.jpg" alt="" loading="lazy"></section>
 
 -----------------
 
-打开 App Store，登录我们提供的共享 Apple ID
-
-点击底部【Apps】选项，再点击右上角小人头像。
-
-1.设置仅用于退出【媒体与购买项目】；共享账号只能在 App Store 登录，不能在设置中登录。
-
-2.请务必按照教程操作，千万不要使用我们的账号登录 iCloud！
-否则你的设备有可能被锁死！未按教程操作导致的任何损失本站概不负贡。
-
-3.如果你已被坏人锁机勒索，请联系客服，不要交赎金！
-
-![](/images/ash7/b70a612b95a7695f.png)
-
 -----------------
-
-如果提示“Apple ID 安全"
-  1） 点击最下面“其他选项“
-
-  2） 点击不升级
-
-特殊情况处理：
-
-  A.如果提示“输入验证码”、“密码错误”：
-
-   •等待1-2分钟，再次刷新本页面，复制新密码
-
-   •若非常急用，您也可以购买独享账号（此商家与本站无合作关系，仅友情推荐）
-
-![](/images/ash7/32f69d38976d8733.png)
 
 -----------------
 
 纸飞机 https://apps.apple.com/hk/app/telegram-messenger/id686449807 
 
 小火箭 https://apps.apple.com/us/app/shadowrocket/id932747118
-
-直接打开链接跳转商店下载（或者自行搜索）
-
-下载完成请退出ID，本ID只提供一次密码（需要独享ID联系客服购买）
 
 ---
 
