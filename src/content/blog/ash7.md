@@ -29,7 +29,7 @@ badge: ''
 
 -----------------
 
-<section class="tutorial-section" data-layout="text-image"><div class="tutorial-section-copy"><h2>点击按钮下载小火箭：</h2><p><br><a title="教程按钮" href="https://apps.apple.com/us/app/shadowrocket/id932747118">打开 App Store 下载</a><br><br>特殊情况处理：<br>  A. 如果提示 "目前您所在国家或地区尚不提供此 App"：<br>      划掉 AppStore 后台，重新打开<br><br>  B. 如果显示 US$3.99：<br>      确保登录的是我们提供的账号，直接购买即可。<br>      不需要填付款方式，我们付钱。</p></div><img class="tutorial-section-media" src="/images/ash7/0e135305cf0a380c.jpg" alt="" loading="lazy"></section>
+<section class="tutorial-section" data-layout="text-image"><div class="tutorial-section-copy"><h2>点击按钮下载小火箭</h2><p><br><a title="教程按钮" href="https://apps.apple.com/us/app/shadowrocket/id932747118">打开 App Store 下载</a><br><br>特殊情况处理：<br>  A. 如果提示 "目前您所在国家或地区尚不提供此 App"：<br>      划掉 AppStore 后台，重新打开<br><br>  B. 如果显示 US$3.99：<br>      确保登录的是我们提供的账号，直接购买即可。<br>      不需要填付款方式，我们付钱。</p></div><img class="tutorial-section-media" src="/images/ash7/0e135305cf0a380c.jpg" alt="" loading="lazy"></section>
 
 ---
 
