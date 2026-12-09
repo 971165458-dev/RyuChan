@@ -7,7 +7,7 @@ interface AuthStore {
 	privateKey: string | null
 
 	// Actions
-	setPrivateKey: (key: string) => void
+	setPrivateKey: (key: string) => Promise<void>
 	clearAuth: () => void
 	refreshAuthState: () => void
 	getAuthToken: () => Promise<string>
@@ -18,8 +18,8 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
 	privateKey: null,
 
 	setPrivateKey: async (key: string) => {
-		set({ isAuth: true, privateKey: key })
 		await savePemToCache(key)
+		set({ isAuth: true, privateKey: key })
 	},
 
 	clearAuth: () => {

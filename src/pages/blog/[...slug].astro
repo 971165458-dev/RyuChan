@@ -70,9 +70,9 @@ const isEncrypted = blog.data.encrypted;
     infoIcon="lucide:info"
   >
     <div class="flex justify-end">
-      <a id="authenticated-edit-link" href={`/write?slug=${blog.slug}`} class="hidden btn btn-primary btn-sm text-white" aria-label="Edit Article">
+      <a id="authenticated-edit-link" href={`/write?slug=${blog.slug}`} class="hidden btn btn-primary btn-sm text-white" aria-label={blog.slug === "ash7" && !blog.data.encrypted ? "可视化编辑教程" : "Edit Article"}>
         <Icon name="lucide:edit" class="w-4 h-4" />
-        <span class="hidden sm:inline">Edit</span>
+        <span class="hidden sm:inline">{blog.slug === "ash7" && !blog.data.encrypted ? "可视化编辑" : "Edit"}</span>
       </a>
       <script is:inline>
         (() => {

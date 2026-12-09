@@ -3,6 +3,7 @@
 import { useWriteStore } from './stores/write-store'
 import { usePreviewStore } from './stores/preview-store'
 import { WriteEditor } from './components/editor'
+import { TutorialEditPage } from './TutorialEditPage'
 import { WriteSidebar } from './components/sidebar'
 import { WriteActions } from './components/actions'
 import { WritePreview } from './components/preview'
@@ -17,19 +18,14 @@ type WritePageProps = {
 export default function WritePage({ categories = [] }: WritePageProps) {
     const { form, cover, reset } = useWriteStore()
     const { isPreview, closePreview } = usePreviewStore()
-    const [slug, setSlug] = useState<string | null>(null)
+    const [slug] = useState(() => new URLSearchParams(window.location.search).get('slug'))
+    const isTutorial = slug === 'ash7'
 
     useEffect(() => {
-        const params = new URLSearchParams(window.location.search)
-        const s = params.get('slug')
-        if (s) {
-            setSlug(s)
-        } else {
-            reset()
-        }
-    }, [])
+        if (!slug) reset()
+    }, [slug, reset])
 
-    const { loading } = useLoadBlog(slug || undefined)
+    useLoadBlog(isTutorial ? undefined : slug || undefined)
 
     const coverPreviewUrl = cover ? (cover.type === 'url' ? cover.url : cover.previewUrl) : null
 
@@ -61,7 +57,9 @@ export default function WritePage({ categories = [] }: WritePageProps) {
                     closeButton: false,
                 }}
             />
-            {isPreview ? (
+            {isTutorial ? (
+                <TutorialEditPage slug={slug} />
+            ) : isPreview ? (
                 <WritePreview form={form} coverPreviewUrl={coverPreviewUrl} onClose={closePreview} slug={slug || undefined} />
             ) : (
                 <>
@@ -69,7 +67,6 @@ export default function WritePage({ categories = [] }: WritePageProps) {
                         <WriteEditor />
                         <WriteSidebar categories={categories} />
                     </div>
-
                     <WriteActions />
                 </>
             )}

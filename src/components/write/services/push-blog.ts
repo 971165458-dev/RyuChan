@@ -77,6 +77,8 @@ export async function pushBlog(params: PushBlogParams): Promise<void> {
 
                 const placeholder = `local-image:${id}`
                 mdToUpload = mdToUpload.split(`(${placeholder})`).join(`(${publicPath})`)
+                mdToUpload = mdToUpload.split('(' + placeholder + ' "').join('(' + publicPath + ' "')
+                mdToUpload = mdToUpload.split('src="' + placeholder + '"').join('src="' + publicPath + '"')
 
                 if (cover?.type === 'file' && cover.id === id) {
                     coverPath = publicPath

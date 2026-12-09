@@ -6,14 +6,14 @@ import { deleteBlog } from '../services/delete-blog'
 import { useWriteStore } from '../stores/write-store'
 import { useAuthStore } from './use-auth'
 
-export function usePublish() {
+export function usePublish({ referencedImagesOnly = false }: { referencedImagesOnly?: boolean } = {}) {
 	const { loading, setLoading, form, cover, images, mode, originalSlug, originalFileFormat } = useWriteStore()
 	const { isAuth, setPrivateKey } = useAuthStore()
 
 	const onChoosePrivateKey = useCallback(
 		async (file: File) => {
 			const pem = await readFileAsText(file)
-			setPrivateKey(pem)
+			await setPrivateKey(pem)
 		},
 		[setPrivateKey]
 	)
@@ -30,10 +30,13 @@ export function usePublish() {
 
 		try {
 			setLoading(true)
+			const references = referencedImagesOnly
+				? new Set(Array.from(form.md.matchAll(/local-image:([a-z\d-]+)/gi), match => match[1]))
+				: undefined
 			await pushBlog({
 				form,
 				cover,
-				images,
+				images: references ? images.filter(image => references.has(image.id)) : images,
 				mode,
 				originalSlug,
 				originalFileFormat
@@ -44,7 +47,7 @@ export function usePublish() {
 		} finally {
 			setLoading(false)
 		}
-	}, [form, cover, images, mode, originalSlug, setLoading])
+	}, [form, cover, images, mode, originalSlug, originalFileFormat, referencedImagesOnly, setLoading])
 
 	const onDelete = useCallback(async () => {
 		const targetSlug = originalSlug || form.slug

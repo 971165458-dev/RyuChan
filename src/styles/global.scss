@@ -3,6 +3,181 @@
 @tailwind components;
 @tailwind utilities;
 
+.tutorial-item {
+  position: relative;
+}
+
+.tutorial-item-edit {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: .35rem;
+  inset-inline-end: .5rem;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease-out;
+}
+
+.tutorial-item:hover > .tutorial-item-edit:not(:disabled),
+.tutorial-item:focus-within > .tutorial-item-edit:not(:disabled) {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (hover: none), (pointer: coarse) {
+  .tutorial-item > .tutorial-item-edit:not(:disabled) {
+    min-height: 36px;
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .tutorial-item:not(#tutorial-page-title):has(> .tutorial-item-edit:not(:disabled)) {
+    padding-block-start: 2.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tutorial-item-edit {
+    transition: none;
+  }
+}
+
+.tutorial-editable[contenteditable] {
+  cursor: text;
+}
+
+.tutorial-editable {
+  min-height: 1.2em;
+  overflow-wrap: anywhere;
+  border-radius: .35rem;
+  white-space: pre-wrap;
+}
+
+.tutorial-editable:focus {
+  outline: 2px solid oklch(var(--p) / .55);
+  outline-offset: 3px;
+}
+
+.tutorial-editable:empty::before {
+  content: attr(data-placeholder);
+  opacity: .6;
+  pointer-events: none;
+}
+
+.tutorial-section {
+  @apply rounded-xl border border-base-300 bg-base-200/50 px-4 py-3;
+  display: grid;
+  align-items: center;
+  gap: 1rem;
+}
+
+.tutorial-section > :first-child,
+.tutorial-section-copy > :first-child {
+  margin-top: 0;
+}
+
+.tutorial-section > :last-child,
+.tutorial-section-copy > :last-child {
+  margin-bottom: 0;
+}
+
+.tutorial-section-copy {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tutorial-section > .tutorial-section-media,
+.tutorial-section-media img {
+  width: 100%;
+  max-height: 28rem;
+  margin: 0;
+  border-radius: .75rem;
+  object-fit: contain;
+}
+
+.tutorial-section-icon {
+  display: grid;
+  width: clamp(3.75rem, 15vw, 6.5rem);
+  aspect-ratio: 1;
+  place-items: center;
+  border-radius: 1.15rem;
+  background: oklch(var(--p) / .12);
+  color: oklch(var(--p));
+  font-size: clamp(1.6rem, 7vw, 3rem);
+  font-weight: 700;
+}
+
+.tutorial-section > .tutorial-section-custom-icon {
+  display: block;
+  margin: 0;
+  padding: .35rem;
+  object-fit: contain;
+}
+
+@media (min-width: 640px) {
+  .tutorial-section[data-layout="text-image"],
+  .tutorial-section[data-layout="image-text"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .tutorial-section[data-layout="image-text"] .tutorial-section-media {
+    order: -1;
+  }
+
+  .tutorial-section[data-layout="text-icon"] {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+
+.tutorial-layout-thumbnail {
+  display: flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: .4rem;
+  margin-bottom: .35rem;
+  padding: .35rem;
+  border: 1px solid oklch(var(--bc) / .12);
+  border-radius: .5rem;
+}
+
+.tutorial-layout-lines {
+  display: grid;
+  flex: 1;
+  gap: .2rem;
+}
+
+.tutorial-layout-lines i {
+  height: .2rem;
+  border-radius: 1rem;
+  background: oklch(var(--bc) / .35);
+}
+
+.tutorial-layout-lines i:last-child {
+  width: 70%;
+}
+
+.tutorial-layout-media {
+  display: grid;
+  width: 42%;
+  min-height: 1.6rem;
+  place-items: center;
+  border-radius: .25rem;
+  background: oklch(var(--p) / .12);
+  color: oklch(var(--p));
+}
+
+.tutorial-layout-image-text .tutorial-layout-media {
+  order: -1;
+}
+
+.tutorial-layout-text-icon .tutorial-layout-media {
+  width: 1.6rem;
+  border-radius: 50%;
+}
+
+.prose img[title="教程海报"] {
+  @apply w-full rounded-2xl object-cover;
+}
+
 .max-w-blog {
   max-width: 72rem;
   /* 默认90% - 适合小屏幕 */
@@ -13,6 +188,14 @@
   // 只优化链接的上下边距，不影响水平对齐  
   a {
     @apply my-1; // 减少上下边距到 0.25rem  
+  }
+
+  a[title="教程按钮"] {
+    @apply inline-flex min-h-[44px] items-center rounded-lg bg-primary px-4 py-2 font-semibold text-primary-content no-underline;
+  }
+
+  a[title="教程按钮"]:hover {
+    @apply opacity-90;
   }
 
   // 针对包含图片的链接（徽章样式）  
