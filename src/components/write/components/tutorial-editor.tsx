@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ElementType } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ElementType, type ReactNode } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { ArrowDown, ArrowUp, ImagePlus, LayoutTemplate, Link2, MessageSquare, Pencil, Text, Trash2, Type } from 'lucide-react'
@@ -277,10 +277,16 @@ function SectionButtons({ buttons = [], onChange }: {
     )
 }
 
-export function TutorialEditor({ previewOnly = false, onSave, saving = false }: {
+export function TutorialEditor({
+    previewOnly = false, onSave, saving = false, saveLabel = '保存网页', requireTitleToSave = true, publishedSlug, settings,
+}: {
     previewOnly?: boolean
     onSave?: () => void
     saving?: boolean
+    saveLabel?: string
+    requireTitleToSave?: boolean
+    publishedSlug?: string
+    settings?: ReactNode
 }) {
     const { form, updateForm, images, cover, addFiles } = useWriteStore()
     const [tutorial] = useState(() => readTutorial(form.md))
@@ -307,13 +313,13 @@ export function TutorialEditor({ previewOnly = false, onSave, saving = false }: 
         if (!item) return
 
         if (request.editing) item.scrollIntoView({ block: 'nearest' })
-        const selector = request.editing ? '[contenteditable="plaintext-only"], input, select, [data-item-save]' : '[data-item-edit]'
+        const selector = request.editing ? '[contenteditable="plaintext-only"], textarea, input, select, [data-item-save]' : '[data-item-edit]'
         item.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true })
     }, [draft, titleDraft, blocks])
 
     function sync(next: CanvasBlock[]) {
         setBlocks(next)
-        updateForm({ md: writeTutorial({ ...tutorial, blocks: next }) })
+        updateForm({ md: writeTutorial({ ...tutorial, blocks: next }, form.fileFormat === 'mdx') })
     }
 
     function editBlock(block: CanvasBlock, index: number) {
@@ -421,9 +427,10 @@ export function TutorialEditor({ previewOnly = false, onSave, saving = false }: 
                     {previewOnly
                         ? <span className="text-sm text-base-content/70">本地预览 · 不会发布</span>
                         : <div className="flex items-center gap-2">
-                            <a className="btn btn-ghost btn-sm" href={'/blog/' + form.slug}>查看已发布页面</a>
-                            <button type="button" className="btn btn-primary btn-sm" disabled={saving || uploading || editing || !form.title.trim()}
-                                onClick={onSave}>{saving ? '正在保存…' : '保存网页'}</button>
+                            {publishedSlug && <a className="btn btn-ghost btn-sm" href={'/blog/' + publishedSlug}>查看已发布页面</a>}
+                            <button type="button" className="btn btn-primary btn-sm"
+                                disabled={saving || uploading || editing || (requireTitleToSave && !form.title.trim())}
+                                onClick={onSave}>{saving ? '正在保存…' : saveLabel}</button>
                         </div>}
                 </div>
                 <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="添加网页元素">
@@ -456,12 +463,13 @@ export function TutorialEditor({ previewOnly = false, onSave, saving = false }: 
                 {!editing && itemSaved && <p className="mt-2 text-sm" role="status">已保存到当前画布。</p>}
             </div>
 
+            {settings && <fieldset className="mb-4 min-w-0" disabled={editing || saving}>{settings}</fieldset>}
             <article className="overflow-hidden rounded-3xl border border-base-300 bg-base-100 shadow-sm" aria-label="可编辑网页预览">
                 <div id="tutorial-page-title" className="tutorial-item relative flex min-h-36 flex-col justify-end bg-base-200 p-5 pt-12 sm:min-h-52 sm:p-8 sm:pt-14">
                     {coverUrl && <img src={coverUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />}
                     {titleDraft === null && <button type="button" className="tutorial-item-edit btn btn-sm bg-base-100" data-item-edit
                         aria-label="编辑网页标题" disabled={editing || saving} onClick={editTitle}><Pencil aria-hidden="true" className="size-4" />编辑</button>}
-                    <Editable as="h1" label="网页标题" value={titleDraft ?? form.title} editable={titleDraft !== null}
+                    <Editable as="h1" label="网页标题" value={titleDraft ?? (form.title || '未命名文章')} editable={titleDraft !== null}
                         className={'relative w-fit max-w-full font-bold text-2xl sm:text-4xl' + (coverUrl ? ' rounded-xl bg-black/65 px-4 py-2 text-white' : '')}
                         onChange={setTitleDraft} />
                     {titleDraft !== null && <div className="relative mt-2 flex gap-2">
@@ -540,7 +548,10 @@ export function TutorialEditor({ previewOnly = false, onSave, saving = false }: 
                                             : <span className="tutorial-section-icon text-sm">上传图标</span>)
                                         : <div className="tutorial-section-icon" aria-hidden="true">{sectionIcons[icon].glyph}</div>)}
                                 </div>}
-                                {block.kind === 'source' && <div className="prose max-w-none"><ReactMarkdown remarkPlugins={[remarkGfm]} skipHtml>{block.text}</ReactMarkdown></div>}
+                                {block.kind === 'source' && (selected
+                                    ? <textarea aria-label="原有内容" className="textarea textarea-bordered w-full resize-y font-mono"
+                                        rows={6} value={block.text} onChange={event => changeText(event.target.value)} />
+                                    : <div className="prose max-w-none"><ReactMarkdown remarkPlugins={[remarkGfm]} skipHtml>{block.text}</ReactMarkdown></div>)}
                                 {!layout && kind && isImage(kind) && image}
                                 {kind && !isImage(kind) && <Editable as="span" label={kind === 'button' ? '按钮文字' : '链接文字'} value={block.text} editable={selected}
                                     className={kind === 'button' ? 'inline-flex rounded-lg bg-primary px-4 py-2 font-semibold text-primary-content' : 'font-semibold text-primary underline'}

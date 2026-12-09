@@ -65,6 +65,7 @@ function plainText(tokens: Token[]) {
 
 function encodeSectionText(text: string) {
     return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/{/g, '&#123;').replace(/}/g, '&#125;')
 }
 
 function encodeAttribute(text: string) {
@@ -73,7 +74,7 @@ function encodeAttribute(text: string) {
 
 function decodeSectionText(text: string) {
     return text.replace(/<br>/g, '\n').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
-        .replace(/&quot;/g, '"').replace(/&amp;/g, '&')
+        .replace(/&quot;/g, '"').replace(/&#123;/g, '{').replace(/&#125;/g, '}').replace(/&amp;/g, '&')
 }
 
 export function sectionHasImage(layout?: SectionLayout) {
@@ -294,9 +295,10 @@ function readSectionButtons(html?: string) {
 
 function identify(token: Token): Omit<TutorialBlock, 'separator'> {
     if (token.type === 'html') {
-        const section = /^<section class="tutorial-section"><h2>([^<]*)<\/h2>(?:<p>((?:[^<]|<br>)*)<\/p>)?<\/section>\s*$/.exec(token.raw)
+        const html = token.raw.replace(/<br\s*\/>/g, '<br>').replace(/(<img\b[^>]*?)\s*\/>/g, '$1>')
+        const section = /^<section class="tutorial-section"><h2>([^<]*)<\/h2>(?:<p>((?:[^<]|<br>)*)<\/p>)?<\/section>\s*$/.exec(html)
         if (section) return { kind: 'section', text: decodeSectionText(section[1]), description: decodeSectionText(section[2] ?? '') }
-        const layoutSection = layoutSectionPattern.exec(token.raw)
+        const layoutSection = layoutSectionPattern.exec(html)
         if (layoutSection) {
             const layout = layoutSection[1] as SectionLayout
             const media = layoutSection[7]
@@ -324,7 +326,7 @@ function identify(token: Token): Omit<TutorialBlock, 'separator'> {
                 }
             }
         }
-        const colored = /^<(h[1-6]|p|blockquote) class="tutorial-colored-text" style="color:(#[a-f0-9]{6})">((?:[^<]|<br>)*)<\/\1>\s*$/.exec(token.raw)
+        const colored = /^<(h[1-6]|p|blockquote) class="tutorial-colored-text" style="color:(#[a-f0-9]{6})">((?:[^<]|<br>)*)<\/\1>\s*$/.exec(html)
         if (colored) {
             const tag = colored[1]
             return {
@@ -498,8 +500,17 @@ function format(block: TutorialBlock) {
     return label ? '[' + label + '](' + url + (block.kind === 'button' ? ' "教程按钮")' : ')') : block.fallback ?? ''
 }
 
-export function writeTutorial(document: TutorialDocument) {
-    const blocks = document.blocks.map(block => ({ block, body: format(block) })).filter(item => item.body)
+export function writeTutorial(document: TutorialDocument, mdx = false) {
+    const blocks = document.blocks.map(block => {
+        const body = format(block)
+        if (!mdx || block.kind === 'source' || !body.startsWith('<')) return { block, body }
+        return {
+            block,
+            body: body.replace(/<br>/g, '<br />')
+                .replace(/<img\b[^>]*>/g, tag => tag.endsWith('/>') ? tag : tag.slice(0, -1) + ' />')
+                .replace(/{/g, '&#123;').replace(/}/g, '&#125;')
+        }
+    }).filter(item => item.body)
     const content = blocks.map(({ block, body }, index) => {
         const next = blocks[index + 1]?.block
         if (!next) return body + block.separator

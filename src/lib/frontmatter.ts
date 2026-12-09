@@ -1,7 +1,7 @@
 import yaml from 'js-yaml'
 
 export function parseFrontmatter(text: string): { data: any, content: string } {
-    const match = text.match(/^---\n([\s\S]+?)\n---\n([\s\S]*)$/)
+    const match = text.match(/^---\r?\n([\s\S]+?)\r?\n---\r?\n([\s\S]*)$/)
     if (match) {
         try {
             const data = yaml.load(match[1])

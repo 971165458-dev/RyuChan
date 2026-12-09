@@ -71,7 +71,8 @@ export async function loadBlog(slug: string): Promise<{ form: PublishForm, cover
         passwordGroup: data.passwordGroup || '',
         categories: data.categories || [],
         badge: data.badge || '',
-        fileFormat
+        fileFormat,
+        sourceFrontmatter: data
     }
 
     return { form, cover: data.image }

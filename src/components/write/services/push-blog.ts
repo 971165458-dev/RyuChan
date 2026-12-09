@@ -7,6 +7,7 @@ import { getFileExt, formatDateTimeLocal } from '@/lib/utils'
 import { toast } from 'sonner'
 import { stringifyFrontmatter } from '@/lib/frontmatter'
 import { encrypt } from '@/lib/aes256-util'
+import { readTutorial, writeTutorial } from '../tutorial-blocks'
 
 export type PushBlogParams = {
     form: PublishForm
@@ -29,6 +30,13 @@ export async function pushBlog(params: PushBlogParams): Promise<void> {
         toast.loading('📡 正在同步分支信息...', { id: toastId })
         const refData = await getRef(token, GITHUB_CONFIG.OWNER, GITHUB_CONFIG.REPO, `heads/${GITHUB_CONFIG.BRANCH}`)
         const latestCommitSha = refData.sha
+        if (mode === 'create') {
+            const articlePath = `src/content/blog/${form.slug}`
+            const matches = await Promise.all(['md', 'mdx'].map(extension =>
+                readTextFileFromRepo(token, GITHUB_CONFIG.OWNER, GITHUB_CONFIG.REPO, articlePath + '.' + extension, latestCommitSha)
+            ))
+            if (matches.some(content => content !== null)) throw new Error('该文章网址已被使用，请更换 Slug')
+        }
 
         const commitMessage = mode === 'edit' ? `feat(blog): update post "${form.title}"` : `feat(blog): publish post "${form.title}"`
 
@@ -138,10 +146,12 @@ export async function pushBlog(params: PushBlogParams): Promise<void> {
         if (password && form.fileFormat === 'mdx') {
             throw new Error('加密文章暂不支持 MDX，请选择 Markdown 格式')
         }
-        const bodyToUpload = password ? await encrypt(mdToUpload, password) : mdToUpload
+        const articleBody = form.fileFormat === 'mdx' ? writeTutorial(readTutorial(mdToUpload), true) : mdToUpload
+        const bodyToUpload = password ? await encrypt(articleBody, password) : articleBody
 
         const dateStr = form.date || formatDateTimeLocal()
         const frontmatter = {
+            ...form.sourceFrontmatter,
             title: form.title,
             description: form.summary,
             pubDate: dateStr,

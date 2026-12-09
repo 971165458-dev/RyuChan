@@ -21,11 +21,11 @@ export function usePublish({ referencedImagesOnly = false }: { referencedImagesO
 	const onPublish = useCallback(async () => {
 		if (!form.title?.trim()) {
 			toast.warning('⚠️ 请输入文章标题')
-			return
+			return false
 		}
 		if (!form.slug?.trim()) {
 			toast.warning('⚠️ 请输入文章 Slug (URL 路径)')
-			return
+			return false
 		}
 
 		try {
@@ -34,16 +34,18 @@ export function usePublish({ referencedImagesOnly = false }: { referencedImagesO
 				? new Set(Array.from(form.md.matchAll(/local-image:([a-z\d-]+)/gi), match => match[1]))
 				: undefined
 			await pushBlog({
-				form,
+				form: { ...form, slug: form.slug.trim() },
 				cover,
 				images: references ? images.filter(image => references.has(image.id)) : images,
 				mode,
 				originalSlug,
 				originalFileFormat
 			})
+			return true
 		} catch (err: any) {
 			console.error(err)
 			// error is already toasted in pushBlog
+			return false
 		} finally {
 			setLoading(false)
 		}

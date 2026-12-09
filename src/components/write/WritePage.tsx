@@ -1,33 +1,15 @@
 'use client'
 
-import { useWriteStore } from './stores/write-store'
-import { usePreviewStore } from './stores/preview-store'
-import { WriteEditor } from './components/editor'
-import { TutorialEditPage } from './TutorialEditPage'
-import { WriteSidebar } from './components/sidebar'
-import { WriteActions } from './components/actions'
-import { WritePreview } from './components/preview'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Toaster } from 'sonner'
-import { useLoadBlog } from './hooks/use-load-blog'
+import { TutorialEditPage } from './TutorialEditPage'
 
 type WritePageProps = {
     categories?: string[]
 }
 
 export default function WritePage({ categories = [] }: WritePageProps) {
-    const { form, cover, reset } = useWriteStore()
-    const { isPreview, closePreview } = usePreviewStore()
-    const [slug] = useState(() => new URLSearchParams(window.location.search).get('slug'))
-    const isTutorial = slug === 'ash7'
-
-    useEffect(() => {
-        if (!slug) reset()
-    }, [slug, reset])
-
-    useLoadBlog(isTutorial ? undefined : slug || undefined)
-
-    const coverPreviewUrl = cover ? (cover.type === 'url' ? cover.url : cover.previewUrl) : null
+    const [slug] = useState(() => new URLSearchParams(window.location.search).get('slug') || undefined)
 
     return (
         <>
@@ -57,19 +39,7 @@ export default function WritePage({ categories = [] }: WritePageProps) {
                     closeButton: false,
                 }}
             />
-            {isTutorial ? (
-                <TutorialEditPage slug={slug} />
-            ) : isPreview ? (
-                <WritePreview form={form} coverPreviewUrl={coverPreviewUrl} onClose={closePreview} slug={slug || undefined} />
-            ) : (
-                <>
-                    <div className='flex flex-col md:flex-row h-full justify-center gap-6 px-4 md:px-6 pt-24 pb-12'>
-                        <WriteEditor />
-                        <WriteSidebar categories={categories} />
-                    </div>
-                    <WriteActions />
-                </>
-            )}
+            <TutorialEditPage slug={slug} categories={categories} />
         </>
     )
 }
