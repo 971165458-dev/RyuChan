@@ -13,8 +13,7 @@ categories:
   - 教程
 badge: ''
 ---
-本教程全程不需要打开手机设置，不要在手机设置里做任何操作，否则你就离设备锁死越来越近了。
------------------
+<blockquote class="tutorial-colored-text" style="color:#ff0000">本教程全程不需要打开手机设置，不要在手机设置里做任何操作，否则你就离设备锁死越来越近了。</blockquote>
 
 ---
 
@@ -22,21 +21,16 @@ badge: ''
 
 -----------------
 
-<section class="tutorial-section" data-layout="text-image"><div class="tutorial-section-copy"><h2>打开 App Store，登录我们提供的共享 Apple ID</h2><p><br>点击底部【Apps】选项，再点击右上角小人头像。<br><br><span style="color:#ff0000">1. 设置仅用于退出【媒体与购买项目】；共享账号只能在 App Store 登录，不能在设置中登录。<br><br>2.请务必按照教程操作，千万不要使用我们的账号登录 iCloud！否则你的设备有可能被锁死！未按教程操作导致的任何损失本站概不负责。<br><br>3.如果你已被坏人锁机勒索，请联系客服，不要交赎金！</span></p></div><img class="tutorial-section-media" src="/images/ash7/047d97c9f9075e9b.jpg" alt="" loading="lazy"></section>
+<section class="tutorial-section" data-layout="text-image"><div class="tutorial-section-copy"><h2>打开 App Store，登录我们提供的共享 Apple ID</h2><p><br>点击底部【Apps】选项，再点击右上角小人头像。<br><br><span style="color:#ff0000">1. 设置仅用于退出【媒体与购买项目】；共享账号只能在 App Store 登录，不能在设置中登录。<br><br>2.请务必按照教程操作，千万不要使用我们的账号登录 iCloud！否则你的设备有可能被锁死！未按教程操作导致的任何损失本站概不负责。<br><br>3.如果你已被坏人锁机勒索，请</span><a href="https://tool.gljlw.com/qq/?qq=1226407713"><span style="color:#3670b9">联系客服</span></a><span style="color:#ff0000">，不要交赎金！</span></p></div><img class="tutorial-section-media" src="/images/ash7/047d97c9f9075e9b.jpg" alt="" loading="lazy"></section>
 
 -----------------
 
-<section class="tutorial-section" data-layout="text-image"><div class="tutorial-section-copy"><h2>如果提示"Apple ID 安全"</h2><p>1.点击最下面“其他选项"<br>2.点击不升级<br><br>特殊情况处理：<br><br>A.如果提示“输入验证码”、“密码错误”：<br>•等待1-2分钟，再次刷新本页面，复制新密码<br>•若非常急用，您也可以<span style="color:#3670b9">购买独享账号(点击联系客服</span>)</p></div><img class="tutorial-section-media" src="/images/ash7/47b48ef6fe14bb75.jpg" alt="" loading="lazy"></section>
-
-[打开 App Store 下载](https://apps.apple.com/us/app/shadowrocket/id932747118 "教程按钮")
+<section class="tutorial-section" data-layout="text-image"><div class="tutorial-section-copy"><h2>疑难杂症</h2><p><br>如果提示"Apple ID 安全"<br>   1.点击最下面“其他选项"<br>   2.点击不升级<br><br>特殊情况处理：<br>    如果提示“输入验证码”、“密码错误”：<br>      •等待1-2分钟，再次刷新本页面，复制新密码<br>      •若非常急用，您也可以<a href="https://tool.gljlw.com/qq/?qq=1226407713"><span style="color:#3670b9">购买独享账号(点击联系客服)</span></a></p></div><img class="tutorial-section-media" src="/images/ash7/47b48ef6fe14bb75.jpg" alt="" loading="lazy"></section>
 
 -----------------
 
-纸飞机 https://apps.apple.com/hk/app/telegram-messenger/id686449807 
-
-小火箭 https://apps.apple.com/us/app/shadowrocket/id932747118
+<section class="tutorial-section" data-layout="text-image"><div class="tutorial-section-copy"><h2>点击按钮下载小火箭：</h2><p><br><a title="教程按钮" href="https://apps.apple.com/us/app/shadowrocket/id932747118">打开 App Store 下载</a><br><br>特殊情况处理：<br>  A. 如果提示 "目前您所在国家或地区尚不提供此 App"：<br>      划掉 AppStore 后台，重新打开<br><br>  B. 如果显示 US$3.99：<br>      确保登录的是我们提供的账号，直接购买即可。<br>      不需要填付款方式，我们付钱。</p></div><img class="tutorial-section-media" src="/images/ash7/0e135305cf0a380c.jpg" alt="" loading="lazy"></section>
 
 ---
 
-
-# End
+<section class="tutorial-section" data-layout="text-image"><div class="tutorial-section-copy"><h2>点击按钮下载纸飞机</h2><p><br><a title="教程按钮" href="https://apps.apple.com/us/app/telegram-messenger/id686449807">打开 App Store 下载</a><br>      <br><span style="color:#ff0000">这很重要，一定要做：<br><br>下载完成后，立刻退出登录 我们提供的共享 Apple ID<br><br>打开设置 → 顶部 Apple 账户 →【媒体与购买项目】→【退出登录】，不要退出整个 Apple 账户。<br><br>（可参照上方第 1步图片）</span></p></div><img class="tutorial-section-media" src="/images/ash7/eab59983018d1841.png" alt="" loading="lazy"></section>
