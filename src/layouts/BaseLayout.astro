@@ -17,6 +17,7 @@ import Footer from "@components/Footer.astro";
 import Navbar from "@components/Navbar.astro";
 import Banner from "@components/Banner.astro";
 import MobileTOC from "@components/widgets/MobileTOC.astro";
+import InAppBrowserGate from "@components/widgets/InAppBrowserGate.astro";
 
 const {
   title,
@@ -135,6 +136,7 @@ const bannerSubtitle = pageConfig?.subtitle || "";
     class="flex flex-col min-h-screen bg-[var(--banner-wave-bg)]"
     {...isIndexed ? { "data-pagefind-body": true } : {}}
   >
+    <InAppBrowserGate />
     {showBanner && <Banner title={bannerTitle} subtitle={bannerSubtitle} />}
     <Navbar />
     <div class={`max-w-blog mx-auto w-full flex-grow page-content-animate ${showBanner ? 'mt-8' : 'mt-24'}`}>

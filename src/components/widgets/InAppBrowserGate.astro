@@ -1,0 +1,141 @@
+<style is:inline>
+  #in-app-browser-gate,
+  #in-app-browser-gate [hidden] {
+    display: none !important;
+  }
+
+  html[data-in-app-browser] body > :not(#in-app-browser-gate) {
+    display: none !important;
+  }
+
+  html[data-in-app-browser] #in-app-browser-gate {
+    display: grid !important;
+    position: fixed;
+    inset: 0;
+    z-index: 2147483647;
+    overflow: auto;
+    justify-items: center;
+    align-items: safe center;
+    padding: 24px;
+    background: #f1f5fb;
+    color: #172435;
+    font: 16px/1.6 system-ui, sans-serif;
+  }
+
+  #in-app-browser-gate .browser-guide-card {
+    box-sizing: border-box;
+    width: min(100%, 420px);
+    padding: clamp(20px, 5vw, 32px);
+    border: 1px solid #d5e0ed;
+    border-radius: 20px;
+    background: #fff;
+    box-shadow: 0 12px 40px rgb(27 54 84 / 12%);
+  }
+
+  #in-app-browser-gate h1 {
+    margin: 0 0 10px;
+    font-size: 1.5rem;
+    font-weight: 700;
+  }
+
+  #in-app-browser-gate p {
+    margin: 0 0 16px;
+  }
+
+  #in-app-browser-gate a,
+  #in-app-browser-gate button {
+    display: flex;
+    width: 100%;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 12px;
+    padding: 8px 16px;
+    border: 1px solid #356fb4;
+    border-radius: 12px;
+    background: #356fb4;
+    color: #fff;
+    font: inherit;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  html[data-in-app-browser="android"] #in-app-browser-gate button {
+    background: transparent;
+    color: #356fb4;
+  }
+
+  #in-app-browser-gate input {
+    box-sizing: border-box;
+    width: 100%;
+    margin-top: 4px;
+    padding: 8px 10px;
+    border: 1px solid #d5e0ed;
+    border-radius: 8px;
+    background: #f5f7fa;
+    color: #172435;
+    font: inherit;
+  }
+
+  #in-app-browser-gate [role="status"] {
+    min-height: 1.6em;
+    margin: 8px 0 0;
+    font-size: .875rem;
+  }
+</style>
+
+<main id="in-app-browser-gate" aria-labelledby="browser-guide-title" data-pagefind-ignore>
+  <section class="browser-guide-card">
+    <h1 id="browser-guide-title">请在浏览器中打开</h1>
+    <p id="browser-guide-message">请复制下方链接，再粘贴到浏览器地址栏打开。</p>
+    <a id="browser-guide-open" hidden>用浏览器打开</a>
+    <button id="browser-guide-copy" type="button">复制链接</button>
+    <label>
+      当前链接
+      <input id="browser-guide-url" type="text" readonly />
+    </label>
+    <p id="browser-guide-status" role="status"></p>
+  </section>
+</main>
+
+<script is:inline>
+  (() => {
+    const ua = navigator.userAgent;
+    if (!/MicroMessenger|(?:^|[\s(])QQ(?:\/|\s|$)/i.test(ua)) return;
+
+    const android = /Android/i.test(ua);
+    const ios = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
+    document.documentElement.dataset.inAppBrowser = android ? "android" : ios ? "ios" : "other";
+
+    const message = document.getElementById("browser-guide-message");
+    const open = document.getElementById("browser-guide-open");
+    const copy = document.getElementById("browser-guide-copy");
+    const field = document.getElementById("browser-guide-url");
+    const status = document.getElementById("browser-guide-status");
+    field.value = window.location.href;
+
+    if (android) {
+      message.textContent = "点击下方按钮打开浏览器。若未跳转，请点右上角「⋯」或「更多」，选择「在浏览器打开」，也可以复制链接。";
+      if (/^https?:$/.test(window.location.protocol)) {
+        open.href = "intent://" + field.value.replace(/^https?:\/\//i, "")
+          + "#Intent;scheme=" + window.location.protocol.slice(0, -1)
+          + ";action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;end";
+        open.hidden = false;
+      }
+    } else if (ios) {
+      message.textContent = "请复制当前链接，然后打开 Safari，将链接粘贴到地址栏。";
+    }
+
+    copy.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(field.value);
+        status.textContent = ios ? "已复制，请在 Safari 地址栏粘贴打开。" : "已复制，请在浏览器地址栏粘贴打开。";
+      } catch {
+        field.focus();
+        field.select();
+        status.textContent = "请长按选中的链接，手动复制。";
+      }
+    });
+  })();
+</script>
