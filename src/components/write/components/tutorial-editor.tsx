@@ -5,7 +5,7 @@ import { ArrowDown, ArrowUp, ImagePlus, LayoutTemplate, Link2, MessageSquare, Pe
 import {
     canUseTutorialUrl, paintTutorialText, placeTutorialBlock, readTutorial, remapTutorialColors, sectionHasImage, sectionIcons, sectionLayouts,
     tutorialTextSegments, validTutorialColor, writeTutorial,
-    type SectionIcon, type SectionLayout, type TutorialBlock, type TutorialBlockKind
+    type SectionIcon, type SectionLayout, type SectionTextAlign, type TutorialBlock, type TutorialBlockKind
 } from '../tutorial-blocks'
 import { useWriteStore } from '../stores/write-store'
 
@@ -36,7 +36,7 @@ function isImage(kind?: MediaKind) {
     return kind === 'image' || kind === 'poster'
 }
 
-function Editable({ as: Tag = 'div', value, label, editable = false, multiline = false, className = '', color, onChange }: {
+function Editable({ as: Tag = 'div', value, label, editable = false, multiline = false, className = '', color, align, onChange }: {
     as?: ElementType
     value: string
     label: string
@@ -44,9 +44,11 @@ function Editable({ as: Tag = 'div', value, label, editable = false, multiline =
     multiline?: boolean
     className?: string
     color?: string
+    align?: SectionTextAlign
     onChange: (value: string) => void
 }) {
     const ref = useRef<HTMLElement>(null)
+    const style = { color: validTutorialColor(color), textAlign: align }
 
     useLayoutEffect(() => {
         const element = ref.current
@@ -55,13 +57,13 @@ function Editable({ as: Tag = 'div', value, label, editable = false, multiline =
         }
     }, [value, editable])
 
-    if (!editable) return <Tag className={'tutorial-editable ' + className} style={{ color: validTutorialColor(color) }}>{value}</Tag>
+    if (!editable) return <Tag className={'tutorial-editable ' + className} style={style}>{value}</Tag>
 
     return (
         <Tag ref={ref} role="textbox" aria-label={label} aria-multiline={multiline}
             contentEditable="plaintext-only" data-placeholder={label}
             className={'tutorial-editable ' + className}
-            style={{ color: validTutorialColor(color) }}
+            style={style}
             onInput={(event: React.FormEvent<HTMLElement>) => onChange(event.currentTarget.innerText)}
             onKeyDown={(event: React.KeyboardEvent<HTMLElement>) => {
                 if (!multiline && event.key === 'Enter' && !event.nativeEvent.isComposing) {
@@ -96,9 +98,27 @@ function ColorPicker({ label, value, onChange }: {
 
 type SectionDescriptionFields = Pick<TutorialBlock, 'description' | 'descriptionMarks'>
 
+function AlignmentPicker({ label, value, onChange }: {
+    label: string
+    value?: SectionTextAlign
+    onChange: (value: SectionTextAlign) => void
+}) {
+    return (
+        <label className="grid gap-1 text-sm">
+            {label}
+            <select aria-label={label} className="select select-bordered select-sm" value={value ?? 'left'}
+                onChange={event => onChange(event.target.value as SectionTextAlign)}>
+                <option value="left">靠左</option>
+                <option value="center">居中</option>
+                <option value="right">靠右</option>
+            </select>
+        </label>
+    )
+}
+
 function SectionDescriptionText({ block }: { block: TutorialBlock }) {
     return (
-        <p className="tutorial-editable" style={{ color: validTutorialColor(block.descriptionColor) }}>
+        <p className="tutorial-editable" style={{ color: validTutorialColor(block.descriptionColor), textAlign: block.descriptionAlign }}>
             {tutorialTextSegments(block.description ?? '', block.descriptionMarks).map(({ text, color }, index) =>
                 color ? <span key={index} style={{ color }}>{text}</span> : text)}
         </p>
@@ -128,6 +148,7 @@ function SectionDescriptionEditor({ block, onChange }: {
         <div className="space-y-2">
             <textarea aria-label="板块内容" placeholder="板块内容" value={description} rows={3}
                 className="textarea textarea-bordered w-full resize-y"
+                style={{ textAlign: block.descriptionAlign }}
                 onSelect={event => captureSelection(event.currentTarget)}
                 onChange={event => {
                     const field = event.currentTarget
@@ -208,7 +229,8 @@ export function TutorialEditor({ previewOnly = false, onSave, saving = false }: 
         setChoosingLayout(false)
     }
 
-    function change(id: number, fields: Partial<Pick<TutorialBlock, 'text' | 'url' | 'layout' | 'icon' | 'iconUrl' | 'iconAlt' | 'mediaAlt' | 'color' | 'descriptionColor'> & SectionDescriptionFields>) {
+    function change(id: number, fields: Partial<Pick<TutorialBlock, 'text' | 'url' | 'layout' | 'icon' | 'iconUrl' | 'iconAlt' | 'mediaAlt'
+        | 'color' | 'descriptionColor' | 'titleAlign' | 'descriptionAlign'> & SectionDescriptionFields>) {
         setDraft(current => current?.block.id === id
             ? { ...current, block: { ...current.block, ...fields, fallback: current.block.fallback ?? current.block.original, original: undefined } }
             : current)
@@ -399,7 +421,8 @@ export function TutorialEditor({ previewOnly = false, onSave, saving = false }: 
                                 </div>}
                                 {layout && <div className="tutorial-section" data-layout={layout}>
                                     <div className="tutorial-section-copy">
-                                        <Editable as="h2" label="板块标题" value={block.text} editable={selected} className="text-xl font-bold" color={block.color} onChange={changeText} />
+                                        <Editable as="h2" label="板块标题" value={block.text} editable={selected}
+                                            className="text-xl font-bold" color={block.color} align={block.titleAlign} onChange={changeText} />
                                         {selected
                                             ? <SectionDescriptionEditor block={block} onChange={fields => change(block.id, fields)} />
                                             : <SectionDescriptionText block={block} />}
@@ -454,6 +477,12 @@ export function TutorialEditor({ previewOnly = false, onSave, saving = false }: 
                                         <ColorPicker label={layout ? '标题颜色' : '文字颜色'} value={block.color} onChange={color => change(block.id, { color })} />
                                         {layout && <ColorPicker label="正文颜色" value={block.descriptionColor}
                                             onChange={descriptionColor => change(block.id, { descriptionColor })} />}
+                                    </div>}
+                                    {layout && <div className="grid grid-cols-2 gap-3">
+                                        <AlignmentPicker label="标题对齐" value={block.titleAlign}
+                                            onChange={titleAlign => change(block.id, { titleAlign })} />
+                                        <AlignmentPicker label="正文对齐" value={block.descriptionAlign}
+                                            onChange={descriptionAlign => change(block.id, { descriptionAlign })} />
                                     </div>}
                                     {kind && <label className="grid gap-1 text-sm">
                                         {isImage(kind) ? '图片地址' : '超链接地址'}

@@ -18,6 +18,7 @@ export const sectionIcons = {
 
 export type SectionLayout = keyof typeof sectionLayouts
 export type SectionIcon = keyof typeof sectionIcons | 'custom'
+export type SectionTextAlign = 'left' | 'center' | 'right'
 type TutorialTextColor = { start: number; end: number; color: string }
 
 export type TutorialBlock = {
@@ -33,6 +34,8 @@ export type TutorialBlock = {
     color?: string
     descriptionColor?: string
     descriptionMarks?: TutorialTextColor[]
+    titleAlign?: SectionTextAlign
+    descriptionAlign?: SectionTextAlign
     level?: number
     original?: string
     fallback?: string
@@ -75,9 +78,22 @@ export function validTutorialColor(value?: string) {
     return value && /^#[a-f\d]{6}$/i.test(value) ? value.toLowerCase() : undefined
 }
 
-function htmlColor(value?: string) {
+function htmlTextStyle(value?: string, align?: SectionTextAlign) {
     const color = validTutorialColor(value)
-    return color ? ' style="color:' + color + '"' : ''
+    const rules = []
+    if (color) rules.push('color:' + color)
+    if (align === 'left' || align === 'center' || align === 'right') rules.push('text-align:' + align)
+    return rules.length ? ' style="' + rules.join(';') + '"' : ''
+}
+
+const sectionTextStyle = /(?: style="(color:#[a-f0-9]{6}(?:;text-align:(?:left|center|right))?|text-align:(?:left|center|right))")?/.source
+const layoutSectionPattern = new RegExp(String.raw`^<section class="tutorial-section" data-layout="(text|text-image|image-text|text-icon)"><div class="tutorial-section-copy"><h2${sectionTextStyle}>([^<]*)</h2><p${sectionTextStyle}>((?:[^<]|<br>|<span style="color:#[a-f0-9]{6}">(?:[^<]|<br>)*</span>)*)</p></div>(.*?)</section>\s*$`)
+
+function readTextStyle(style?: string) {
+    return {
+        color: style?.match(/^color:(#[a-f0-9]{6})/)?.[1],
+        align: style?.match(/(?:^|;)text-align:(left|center|right)$/)?.[1] as SectionTextAlign | undefined,
+    }
 }
 
 export function paintTutorialText(marks: TutorialTextColor[], start: number, end: number, value?: string) {
@@ -145,11 +161,11 @@ function readSectionDescription(html: string) {
     return { description, descriptionMarks: marks.length ? marks : undefined }
 }
 
-function identify(token: Token): Pick<TutorialBlock, 'kind' | 'text' | 'url' | 'level' | 'description' | 'layout' | 'icon' | 'iconUrl' | 'iconAlt' | 'mediaAlt' | 'color' | 'descriptionColor' | 'descriptionMarks'> {
+function identify(token: Token): Omit<TutorialBlock, 'separator'> {
     if (token.type === 'html') {
         const section = /^<section class="tutorial-section"><h2>([^<]*)<\/h2>(?:<p>((?:[^<]|<br>)*)<\/p>)?<\/section>\s*$/.exec(token.raw)
         if (section) return { kind: 'section', text: decodeSectionText(section[1]), description: decodeSectionText(section[2] ?? '') }
-        const layoutSection = /^<section class="tutorial-section" data-layout="(text|text-image|image-text|text-icon)"><div class="tutorial-section-copy"><h2(?: style="color:(#[a-f0-9]{6})")?>([^<]*)<\/h2><p(?: style="color:(#[a-f0-9]{6})")?>((?:[^<]|<br>|<span style="color:#[a-f0-9]{6}">(?:[^<]|<br>)*<\/span>)*)<\/p><\/div>(.*?)<\/section>\s*$/.exec(token.raw)
+        const layoutSection = layoutSectionPattern.exec(token.raw)
         if (layoutSection) {
             const layout = layoutSection[1] as SectionLayout
             const media = layoutSection[6]
@@ -161,9 +177,12 @@ function identify(token: Token): Pick<TutorialBlock, 'kind' | 'text' | 'url' | '
             const customIsValid = Boolean(iconUrl && canUseTutorialUrl(iconUrl, 'image'))
             if ((sectionHasImage(layout) && url && canUseTutorialUrl(url, 'image'))
                 || (layout === 'text-icon' && (icon || customIsValid)) || (layout === 'text' && !media)) {
+                const titleStyle = readTextStyle(layoutSection[2])
+                const descriptionStyle = readTextStyle(layoutSection[4])
                 return {
-                    kind: 'section', layout, color: layoutSection[2], text: decodeSectionText(layoutSection[3]),
-                    descriptionColor: layoutSection[4], ...readSectionDescription(layoutSection[5]),
+                    kind: 'section', layout, color: titleStyle.color, text: decodeSectionText(layoutSection[3]),
+                    titleAlign: titleStyle.align, descriptionColor: descriptionStyle.color, descriptionAlign: descriptionStyle.align,
+                    ...readSectionDescription(layoutSection[5]),
                     url: url || undefined, mediaAlt: image ? decodeSectionText(image[2]) : undefined,
                     icon: customIsValid ? 'custom' : icon ? icon[1] as SectionIcon : undefined,
                     iconUrl: customIsValid ? iconUrl || undefined : undefined,
@@ -268,7 +287,7 @@ function format(block: TutorialBlock) {
 
     const plain = block.text.trim()
     const text = escapeText(plain)
-    const color = htmlColor(block.color)
+    const color = htmlTextStyle(block.color)
     if (plain && color && (block.kind === 'heading' || block.kind === 'text' || block.kind === 'notice')) {
         const tag = block.kind === 'heading' ? 'h' + (block.level ?? 2) : block.kind === 'notice' ? 'blockquote' : 'p'
         return '<' + tag + ' class="tutorial-colored-text"' + color + '>'
@@ -285,11 +304,12 @@ function format(block: TutorialBlock) {
         const body = block.description ?? ''
         const description = tutorialTextSegments(marks?.length ? body : body.trim(), marks).map(segment => {
             const text = encodeSectionText(segment.text).replace(/\n/g, '<br>')
-            return segment.color ? '<span' + htmlColor(segment.color) + '>' + text + '</span>' : text
+            return segment.color ? '<span' + htmlTextStyle(segment.color) + '>' + text + '</span>' : text
         }).join('')
         const layout = block.layout ?? 'text'
-        const descriptionColor = htmlColor(block.descriptionColor)
-        if (layout === 'text' && !color && !descriptionColor && !marks?.length) {
+        const titleStyle = htmlTextStyle(block.color, block.titleAlign)
+        const descriptionStyle = htmlTextStyle(block.descriptionColor, block.descriptionAlign)
+        if (layout === 'text' && !titleStyle && !descriptionStyle && !marks?.length) {
             return '<section class="tutorial-section"><h2>' + title + '</h2>'
                 + (description ? '<p>' + description + '</p>' : '') + '</section>'
         }
@@ -313,7 +333,7 @@ function format(block: TutorialBlock) {
         }
 
         return '<section class="tutorial-section" data-layout="' + layout + '"><div class="tutorial-section-copy"><h2'
-            + color + '>' + title + '</h2><p' + descriptionColor + '>' + description + '</p></div>' + media + '</section>'
+            + titleStyle + '>' + title + '</h2><p' + descriptionStyle + '>' + description + '</p></div>' + media + '</section>'
     }
 
     if (!block.url || !canUseTutorialUrl(block.url, block.kind)) return block.fallback ?? ''
