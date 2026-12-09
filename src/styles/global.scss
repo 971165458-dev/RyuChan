@@ -85,6 +85,26 @@
   overflow-wrap: anywhere;
 }
 
+.tutorial-section .tutorial-section-copy a[title="教程按钮"] {
+  @apply inline-flex min-h-[44px] max-w-full items-center justify-center gap-2 rounded-full px-6 py-2 font-semibold text-white no-underline;
+  background: #356fb4;
+  box-shadow: 0 4px 12px rgb(28 78 135 / .35);
+  vertical-align: middle;
+}
+
+.tutorial-section-copy > p a[title="教程按钮"] {
+  margin-inline: .25em;
+}
+
+.tutorial-section-copy a[title="教程按钮"]:is([href^="https://apps.apple.com/" i], [href^="https://itunes.apple.com/" i])::before {
+  content: "";
+  width: 1em;
+  height: 1em;
+  flex: none;
+  background-color: currentColor;
+  mask: url("/images/tutorial-apple.svg") center / contain no-repeat;
+}
+
 .tutorial-section > .tutorial-section-media,
 .tutorial-section-media img {
   width: 100%;

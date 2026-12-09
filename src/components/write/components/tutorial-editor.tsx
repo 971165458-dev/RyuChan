@@ -3,9 +3,10 @@ import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { ArrowDown, ArrowUp, ImagePlus, LayoutTemplate, Link2, MessageSquare, Pencil, Text, Trash2, Type } from 'lucide-react'
 import {
-    canUseTutorialUrl, linkTutorialText, paintTutorialText, placeTutorialBlock, readTutorial, remapTutorialColors, remapTutorialLinks,
-    sectionHasImage, sectionIcons, sectionLayouts, tutorialDescriptionSegments, validTutorialColor, writeTutorial,
-    type SectionIcon, type SectionLayout, type SectionTextAlign, type TutorialBlock, type TutorialBlockKind
+    canUseTutorialUrl, isSectionButtonReady, linkTutorialText, paintTutorialText, placeTutorialBlock, readTutorial, remapTutorialColors,
+    remapSectionButtons, remapTutorialLinks, sectionButtonGroupClass, sectionHasImage, sectionIcons, sectionLayouts, tutorialDescriptionParts,
+    validTutorialColor, writeTutorial,
+    type SectionButton, type SectionIcon, type SectionLayout, type SectionTextAlign, type TutorialBlock, type TutorialBlockKind
 } from '../tutorial-blocks'
 import { useWriteStore } from '../stores/write-store'
 
@@ -96,7 +97,7 @@ function ColorPicker({ label, value, onChange }: {
     )
 }
 
-type SectionDescriptionFields = Pick<TutorialBlock, 'description' | 'descriptionMarks' | 'descriptionLinks'>
+type SectionDescriptionFields = Partial<Pick<TutorialBlock, 'description' | 'descriptionMarks' | 'descriptionLinks' | 'sectionButtons'>>
 
 function AlignmentPicker({ label, value, onChange }: {
     label: string
@@ -116,15 +117,23 @@ function AlignmentPicker({ label, value, onChange }: {
     )
 }
 
+function SectionButtonLink({ button }: { button: SectionButton }) {
+    return <a title="教程按钮" href={button.url.trim()} target="_blank" rel="noreferrer">{button.text.trim()}</a>
+}
+
 function SectionDescriptionText({ block }: { block: TutorialBlock }) {
-    const segments = tutorialDescriptionSegments(block.description ?? '', block.descriptionMarks, block.descriptionLinks)
     return (
         <p className="tutorial-editable" style={{ color: validTutorialColor(block.descriptionColor), textAlign: block.descriptionAlign }}>
-            {segments.map(({ url, runs }, index) => {
-                const content = runs.map(({ text, color }, run) => color ? <span key={run} style={{ color }}>{text}</span> : text)
-                return url
-                    ? <a key={index} className="link" href={url} target="_blank" rel="noreferrer">{content}</a>
-                    : <Fragment key={index}>{content}</Fragment>
+            {tutorialDescriptionParts(block).map((part, index) => {
+                if ('button' in part) return <SectionButtonLink key={index} button={part.button} />
+                return <Fragment key={index}>
+                    {part.segments.map(({ url, runs }, segment) => {
+                        const content = runs.map(({ text, color }, run) => color ? <span key={run} style={{ color }}>{text}</span> : text)
+                        return url
+                            ? <a key={segment} className="link" href={url} target="_blank" rel="noreferrer">{content}</a>
+                            : <Fragment key={segment}>{content}</Fragment>
+                    })}
+                </Fragment>
             })}
         </p>
     )
@@ -137,9 +146,11 @@ function SectionDescriptionEditor({ block, onChange }: {
     const [selection, setSelection] = useState({ start: 0, end: 0 })
     const [color, setColor] = useState('#b91c1c')
     const [linkInput, setLinkInput] = useState<string | null>(null)
+    const content = useRef<HTMLTextAreaElement>(null)
     const description = block.description ?? ''
     const marks = block.descriptionMarks ?? []
     const links = block.descriptionLinks ?? []
+    const buttons = block.sectionButtons ?? []
     const hasSelection = selection.start < selection.end
     const selectedLink = hasSelection ? links.find(link => link.start <= selection.start && link.end >= selection.end) : undefined
     const overlapsLink = hasSelection && links.some(link => link.start < selection.end && link.end > selection.start)
@@ -165,7 +176,7 @@ function SectionDescriptionEditor({ block, onChange }: {
 
     return (
         <div className="space-y-2">
-            <textarea aria-label="板块内容" placeholder="板块内容" value={description} rows={3}
+            <textarea ref={content} aria-label="板块内容" placeholder="板块内容" value={description} rows={3}
                 className="textarea textarea-bordered w-full resize-y"
                 style={{ textAlign: block.descriptionAlign }}
                 onSelect={event => captureSelection(event.currentTarget)}
@@ -176,6 +187,7 @@ function SectionDescriptionEditor({ block, onChange }: {
                         description: field.value,
                         descriptionMarks: remapTutorialColors(marks, description, field.value),
                         descriptionLinks: remapTutorialLinks(links, description, field.value),
+                        sectionButtons: remapSectionButtons(buttons, description, field.value, field.selectionEnd),
                     })
                 }} />
             <div className="flex flex-wrap items-center gap-2">
@@ -193,6 +205,11 @@ function SectionDescriptionEditor({ block, onChange }: {
                     <Link2 aria-hidden="true" className="size-3.5" />{selectedLink ? '编辑链接' : '添加链接'}
                 </button>
                 {overlapsLink && <button type="button" className="btn btn-xs btn-ghost" onClick={() => applyLink()}>移除链接</button>}
+                <button type="button" className="btn btn-xs gap-1" onClick={() => onChange({
+                    sectionButtons: [...buttons, { text: '', url: '', position: content.current?.selectionEnd ?? description.length }],
+                })}>
+                    在光标处插入按钮
+                </button>
             </div>
             {linkInput !== null && <div className="flex flex-wrap items-end gap-2">
                 <label className="grid min-w-0 flex-1 basis-48 gap-1 text-sm">
@@ -208,10 +225,55 @@ function SectionDescriptionEditor({ block, onChange }: {
             <p className="text-xs opacity-75">
                 {hasSelection ? '已选中：' + description.slice(selection.start, selection.end) : '在板块内容中选中文字后，可以改色或添加链接。'}
             </p>
-            {(marks.length > 0 || links.length > 0) && <div className="rounded border border-base-300 px-2 py-1" aria-label="文字预览">
+            {(marks.length > 0 || links.length > 0 || buttons.some(button => button.position !== undefined && isSectionButtonReady(button))) &&
+                <div className="rounded border border-base-300 px-2 py-1" aria-label="文字预览">
                 <SectionDescriptionText block={block} />
             </div>}
         </div>
+    )
+}
+
+function SectionButtons({ buttons = [], onChange }: {
+    buttons?: SectionButton[]
+    onChange?: (buttons: SectionButton[]) => void
+}) {
+    const ready = buttons.filter(button => button.position === undefined && isSectionButtonReady(button))
+
+    function update(index: number, fields: Partial<SectionButton>) {
+        onChange?.(buttons.map((button, i) => i === index ? { ...button, ...fields } : button))
+    }
+
+    return (
+        <>
+            {ready.length > 0 && <div className={'prose ' + sectionButtonGroupClass}>
+                {ready.map((button, index) => <SectionButtonLink key={index} button={button} />)}
+            </div>}
+            {onChange && <div className="mt-3 space-y-2">
+                {buttons.map((button, index) => (
+                    <fieldset key={index} aria-label={'板块按钮 ' + (index + 1)}
+                        className="grid min-w-0 gap-2 rounded-lg border border-base-300 bg-base-100 p-2">
+                        <label className="grid gap-1 text-sm">
+                            按钮文字
+                            <input className="input input-bordered input-sm w-full" value={button.text} placeholder="例如：查看教程"
+                                onChange={event => update(index, { text: event.target.value })} />
+                        </label>
+                        <label className="grid gap-1 text-sm">
+                            按钮网址
+                            <input className="input input-bordered input-sm w-full" inputMode="url" value={button.url} placeholder="https://…"
+                                onChange={event => update(index, { url: event.target.value })} />
+                        </label>
+                        {button.url.trim() && !canUseTutorialUrl(button.url, 'button') &&
+                            <p className="text-xs text-error">请输入有效网址，例如 https://example.com。</p>}
+                        <button type="button" className="btn btn-xs btn-ghost justify-self-start"
+                            aria-label={'移除板块按钮 ' + (index + 1)} onClick={() => onChange(buttons.filter((_, i) => i !== index))}>移除按钮</button>
+                    </fieldset>
+                ))}
+                <button type="button" className="btn btn-sm btn-outline gap-1"
+                    onClick={() => onChange([...buttons, { text: '', url: '' }])}>
+                    <Link2 aria-hidden="true" className="size-4" />添加板块按钮
+                </button>
+            </div>}
+        </>
     )
 }
 
@@ -342,6 +404,7 @@ export function TutorialEditor({ previewOnly = false, onSave, saving = false }: 
         if (block.original !== undefined) return false
         if (block.kind === 'section') {
             return !block.text.trim()
+                || Boolean(block.sectionButtons?.some(button => !isSectionButtonReady(button)))
                 || (sectionHasImage(block.layout) && !canUseTutorialUrl(block.url ?? '', 'image'))
                 || (block.layout === 'text-icon' && block.icon === 'custom' && !canUseTutorialUrl(block.iconUrl ?? '', 'image'))
         }
@@ -467,6 +530,8 @@ export function TutorialEditor({ previewOnly = false, onSave, saving = false }: 
                                         {selected
                                             ? <SectionDescriptionEditor block={block} onChange={fields => change(block.id, fields)} />
                                             : <SectionDescriptionText block={block} />}
+                                        <SectionButtons buttons={block.sectionButtons}
+                                            onChange={selected ? sectionButtons => change(block.id, { sectionButtons }) : undefined} />
                                     </div>
                                     {sectionHasImage(layout) && image}
                                     {layout === 'text-icon' && (icon === 'custom'

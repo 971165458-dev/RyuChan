@@ -19,6 +19,8 @@ export const sectionIcons = {
 export type SectionLayout = keyof typeof sectionLayouts
 export type SectionIcon = keyof typeof sectionIcons | 'custom'
 export type SectionTextAlign = 'left' | 'center' | 'right'
+export type SectionButton = { text: string; url: string; position?: number }
+export const sectionButtonGroupClass = 'tutorial-section-actions flex flex-wrap gap-2'
 type TextRange = { start: number; end: number }
 type TutorialTextColor = TextRange & { color: string }
 type TutorialTextLink = TextRange & { url: string }
@@ -39,6 +41,7 @@ export type TutorialBlock = {
     descriptionLinks?: TutorialTextLink[]
     titleAlign?: SectionTextAlign
     descriptionAlign?: SectionTextAlign
+    sectionButtons?: SectionButton[]
     level?: number
     original?: string
     fallback?: string
@@ -92,7 +95,10 @@ function htmlTextStyle(value?: string, align?: SectionTextAlign) {
 const sectionTextStyle = /(?: style="(color:#[a-f0-9]{6}(?:;text-align:(?:left|center|right))?|text-align:(?:left|center|right))")?/.source
 const sectionTextRun = /(?:[^<]|<br>|<span style="color:#[a-f0-9]{6}">(?:[^<]|<br>)*<\/span>)/.source
 const sectionLink = String.raw`<a href="([^"]+)">(${sectionTextRun}*)</a>`
-const layoutSectionPattern = new RegExp(String.raw`^<section class="tutorial-section" data-layout="(text|text-image|image-text|text-icon)"><div class="tutorial-section-copy"><h2${sectionTextStyle}>([^<]*)</h2><p${sectionTextStyle}>((?:${sectionTextRun}|<a href="[^"]+">${sectionTextRun}*</a>)*)</p></div>(.*?)</section>\s*$`)
+const sectionButtonMarkup = /<a title="教程按钮" href="[^"]+">[^<]+<\/a>/.source
+const sectionButton = /<a title="教程按钮" href="([^"]+)">([^<]+)<\/a>/.source
+const sectionButtonsPattern = `(?:<div class="${sectionButtonGroupClass}">((?:${sectionButtonMarkup})+)</div>)?`
+const layoutSectionPattern = new RegExp(String.raw`^<section class="tutorial-section" data-layout="(text|text-image|image-text|text-icon)"><div class="tutorial-section-copy"><h2${sectionTextStyle}>([^<]*)</h2><p${sectionTextStyle}>((?:${sectionTextRun}|<a href="[^"]+">${sectionTextRun}*</a>|${sectionButtonMarkup})*)</p>${sectionButtonsPattern}</div>(.*?)</section>\s*$`)
 
 function readTextStyle(style?: string) {
     return {
@@ -117,16 +123,37 @@ function replaceTextRange<T extends TextRange>(marks: T[], start: number, end: n
     }, [])
 }
 
-function remapTextRanges<T extends TextRange>(marks: T[], before: string, after: string, value: (mark: T) => string) {
-    if (!marks.length || before === after) return marks
+function textEditBounds(before: string, after: string, caret?: number) {
     let start = 0
     let oldEnd = before.length
     let newEnd = after.length
+    const previousCaret = caret === undefined ? -1 : before.length - after.length + caret
+    const caretMatchesSuffix = caret !== undefined && previousCaret >= 0 && before.slice(previousCaret) === after.slice(caret)
+    if (caretMatchesSuffix) {
+        oldEnd = previousCaret
+        newEnd = caret
+    }
     while (start < Math.min(oldEnd, newEnd) && before[start] === after[start]) start++
     while (oldEnd > start && newEnd > start && before[oldEnd - 1] === after[newEnd - 1]) {
         oldEnd--
         newEnd--
     }
+    return { start, oldEnd, newEnd }
+}
+
+export function remapSectionButtons(buttons: SectionButton[], before: string, after: string, caret?: number) {
+    if (!buttons.length || before === after) return buttons
+    const { start, oldEnd, newEnd } = textEditBounds(before, after, caret)
+    return buttons.map(button => {
+        const { position } = button
+        if (position === undefined || position < start) return button
+        return { ...button, position: newEnd + Math.max(0, position - oldEnd) }
+    })
+}
+
+function remapTextRanges<T extends TextRange>(marks: T[], before: string, after: string, value: (mark: T) => string) {
+    if (!marks.length || before === after) return marks
+    const { start, oldEnd, newEnd } = textEditBounds(before, after)
     const delta = newEnd - oldEnd
     const inherited = marks.find(mark => mark.start < start && mark.end > start && mark.end >= oldEnd)
     const next = marks.flatMap(mark => {
@@ -169,7 +196,7 @@ function textRanges<T extends TextRange>(length: number, marks: T[]) {
     return segments
 }
 
-export function tutorialDescriptionSegments(text: string, marks: TutorialTextColor[] = [], links: TutorialTextLink[] = []) {
+function tutorialDescriptionSegments(text: string, marks: TutorialTextColor[], links: TutorialTextLink[]) {
     const colors = textRanges(text.length, marks)
     let colorIndex = 0
     return textRanges(text.length, links).map(({ start, end, mark: link }) => {
@@ -185,10 +212,36 @@ export function tutorialDescriptionSegments(text: string, marks: TutorialTextCol
     })
 }
 
+export function tutorialDescriptionParts(block: TutorialBlock, text = block.description ?? '') {
+    const marks = block.descriptionMarks ?? []
+    const links = block.descriptionLinks ?? []
+    const buttons = (block.sectionButtons ?? [])
+        .filter(button => button.position !== undefined && isSectionButtonReady(button))
+        .map(button => ({ ...button, position: Math.min(text.length, Math.max(0, button.position ?? 0)) }))
+        .sort((a, b) => a.position - b.position)
+    const parts: ({ segments: ReturnType<typeof tutorialDescriptionSegments> } | { button: SectionButton })[] = []
+    let cursor = 0
+    function append(end: number) {
+        if (end <= cursor) return
+        const clip = <T extends TextRange>(ranges: T[]) => ranges
+            .filter(range => range.end > cursor && range.start < end)
+            .map(range => ({ ...range, start: Math.max(range.start - cursor, 0), end: Math.min(range.end, end) - cursor }))
+        parts.push({ segments: tutorialDescriptionSegments(text.slice(cursor, end), clip(marks), clip(links)) })
+        cursor = end
+    }
+    for (const button of buttons) {
+        append(button.position)
+        parts.push({ button })
+    }
+    append(text.length)
+    return parts
+}
+
 function readSectionDescription(html: string) {
     let description = ''
     const marks: TutorialTextColor[] = []
     const links: TutorialTextLink[] = []
+    const buttons: SectionButton[] = []
 
     function appendText(part: string) {
         let offset = 0
@@ -205,12 +258,21 @@ function readSectionDescription(html: string) {
     }
 
     let offset = 0
-    for (const anchor of html.matchAll(new RegExp(sectionLink, 'g'))) {
+    for (const anchor of html.matchAll(new RegExp(sectionLink + '|' + sectionButton, 'g'))) {
         appendText(html.slice(offset, anchor.index))
         const start = description.length
-        appendText(anchor[2])
-        const url = decodeSectionText(anchor[1])
-        if (description.length > start && canUseTutorialUrl(url, 'link')) links.push({ start, end: description.length, url })
+        if (anchor[3] !== undefined) {
+            const button = { url: decodeSectionText(anchor[3]), text: decodeSectionText(anchor[4]), position: start }
+            if (isSectionButtonReady(button)) buttons.push(button)
+        } else {
+            appendText(anchor[2])
+            const url = decodeSectionText(anchor[1])
+            if (description.length > start && canUseTutorialUrl(url, 'link')) {
+                const previous = links.at(-1)
+                if (previous?.end === start && previous.url === url) previous.end = description.length
+                else links.push({ start, end: description.length, url })
+            }
+        }
         offset = anchor.index + anchor[0].length
     }
     appendText(html.slice(offset))
@@ -218,7 +280,16 @@ function readSectionDescription(html: string) {
         description,
         descriptionMarks: marks.length ? marks : undefined,
         descriptionLinks: links.length ? links : undefined,
+        buttons,
     }
+}
+
+function readSectionButtons(html?: string) {
+    if (!html) return undefined
+    return Array.from(html.matchAll(new RegExp(sectionButton, 'g')), match => ({
+        url: decodeSectionText(match[1]),
+        text: decodeSectionText(match[2])
+    })).filter(isSectionButtonReady)
 }
 
 function identify(token: Token): Omit<TutorialBlock, 'separator'> {
@@ -228,7 +299,7 @@ function identify(token: Token): Omit<TutorialBlock, 'separator'> {
         const layoutSection = layoutSectionPattern.exec(token.raw)
         if (layoutSection) {
             const layout = layoutSection[1] as SectionLayout
-            const media = layoutSection[6]
+            const media = layoutSection[7]
             const image = /^<img class="tutorial-section-media" src="([^"]+)" alt="([^"]*)" loading="lazy">$/.exec(media)
             const icon = /^<div class="tutorial-section-icon" data-icon="(download|info|check|link)" aria-hidden="true">[^<]*<\/div>$/.exec(media)
             const custom = /^<img class="tutorial-section-icon tutorial-section-custom-icon" data-icon="custom" src="([^"]+)" alt="([^"]*)" loading="lazy">$/.exec(media)
@@ -239,10 +310,13 @@ function identify(token: Token): Omit<TutorialBlock, 'separator'> {
                 || (layout === 'text-icon' && (icon || customIsValid)) || (layout === 'text' && !media)) {
                 const titleStyle = readTextStyle(layoutSection[2])
                 const descriptionStyle = readTextStyle(layoutSection[4])
+                const { buttons, ...description } = readSectionDescription(layoutSection[5])
+                const sectionButtons = [...buttons, ...(readSectionButtons(layoutSection[6]) ?? [])]
                 return {
                     kind: 'section', layout, color: titleStyle.color, text: decodeSectionText(layoutSection[3]),
                     titleAlign: titleStyle.align, descriptionColor: descriptionStyle.color, descriptionAlign: descriptionStyle.align,
-                    ...readSectionDescription(layoutSection[5]),
+                    ...description,
+                    sectionButtons: sectionButtons.length ? sectionButtons : undefined,
                     url: url || undefined, mediaAlt: image ? decodeSectionText(image[2]) : undefined,
                     icon: customIsValid ? 'custom' : icon ? icon[1] as SectionIcon : undefined,
                     iconUrl: customIsValid ? iconUrl || undefined : undefined,
@@ -338,6 +412,15 @@ export function canUseTutorialUrl(value: string, kind: 'link' | 'button' | 'imag
     }
 }
 
+export function isSectionButtonReady(button: SectionButton) {
+    return Boolean(button.text.trim()) && canUseTutorialUrl(button.url, 'button')
+}
+
+function formatSectionButton(button: SectionButton) {
+    return '<a title="教程按钮" href="' + encodeAttribute(button.url.trim()) + '">'
+        + encodeSectionText(button.text.trim().replace(/\n+/g, ' ')) + '</a>'
+}
+
 function escapeText(text: string) {
     return text.replace(/[!"#$%&'()*+,./:;<=>?@[\\\]^_\x60{|}~-]/g, '\\$&')
 }
@@ -360,21 +443,26 @@ function format(block: TutorialBlock) {
     if (block.kind === 'section') {
         if (!text) return ''
         const title = encodeSectionText(block.text.trim().replace(/\n+/g, ' '))
-        const marks = block.descriptionMarks
-        const links = block.descriptionLinks
         const body = block.description ?? ''
-        const hasFormatting = Boolean(marks?.length || links?.length)
-        const description = tutorialDescriptionSegments(hasFormatting ? body : body.trim(), marks, links).map(({ url, runs }) => {
-            const content = runs.map(run => {
-                const value = encodeSectionText(run.text).replace(/\n/g, '<br>')
-                return run.color ? '<span' + htmlTextStyle(run.color) + '>' + value + '</span>' : value
+        const ready = (block.sectionButtons ?? []).filter(isSectionButtonReady)
+        const hasFormatting = Boolean(block.descriptionMarks?.length || block.descriptionLinks?.length
+            || ready.some(button => button.position !== undefined))
+        const description = tutorialDescriptionParts(block, hasFormatting ? body : body.trim()).map(part => {
+            if ('button' in part) return formatSectionButton(part.button)
+            return part.segments.map(({ url, runs }) => {
+                const content = runs.map(run => {
+                    const value = encodeSectionText(run.text).replace(/\n/g, '<br>')
+                    return run.color ? '<span' + htmlTextStyle(run.color) + '>' + value + '</span>' : value
+                }).join('')
+                return url ? '<a href="' + encodeAttribute(url) + '">' + content + '</a>' : content
             }).join('')
-            return url ? '<a href="' + encodeAttribute(url) + '">' + content + '</a>' : content
         }).join('')
         const layout = block.layout ?? 'text'
         const titleStyle = htmlTextStyle(block.color, block.titleAlign)
         const descriptionStyle = htmlTextStyle(block.descriptionColor, block.descriptionAlign)
-        if (layout === 'text' && !titleStyle && !descriptionStyle && !hasFormatting) {
+        const buttons = ready.filter(button => button.position === undefined).map(formatSectionButton).join('')
+        const actions = buttons ? '<div class="' + sectionButtonGroupClass + '">' + buttons + '</div>' : ''
+        if (layout === 'text' && !titleStyle && !descriptionStyle && !hasFormatting && !actions) {
             return '<section class="tutorial-section"><h2>' + title + '</h2>'
                 + (description ? '<p>' + description + '</p>' : '') + '</section>'
         }
@@ -398,7 +486,7 @@ function format(block: TutorialBlock) {
         }
 
         return '<section class="tutorial-section" data-layout="' + layout + '"><div class="tutorial-section-copy"><h2'
-            + titleStyle + '>' + title + '</h2><p' + descriptionStyle + '>' + description + '</p></div>' + media + '</section>'
+            + titleStyle + '>' + title + '</h2><p' + descriptionStyle + '>' + description + '</p>' + actions + '</div>' + media + '</section>'
     }
 
     if (!block.url || !canUseTutorialUrl(block.url, block.kind)) return block.fallback ?? ''
