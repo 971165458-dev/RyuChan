@@ -300,7 +300,7 @@
   }
 }
 
-[data-banner-mode="background"]:not([data-without-banner]) {
+[data-banner-mode="background"] {
   background-color: transparent !important;
 
   body {
@@ -512,6 +512,26 @@ code {
   li {
     @apply text-sm text-base-content/80 relative;
   }
+}
+
+// Animation keyframes
+@keyframes fade-in-up {
+  0% {
+    opacity: 0;
+    transform: translateY(15px);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.page-content-animate {
+  animation: fade-in-up 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  will-change: opacity, transform;
+  transform: translateZ(0);
+  backface-visibility: hidden;
 }
 
 @keyframes fadeIn {
