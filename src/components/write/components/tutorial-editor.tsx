@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ElementType, type ReactNode } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { ArrowDown, ArrowUp, ImagePlus, LayoutTemplate, Link2, MessageSquare, Pencil, Text, Trash2, Type } from 'lucide-react'
+import { ArrowDown, ArrowUp, ImagePlus, LayoutTemplate, Link2, MessageSquare, Minus, Pencil, Text, Trash2, Type } from 'lucide-react'
 import {
     canUseTutorialUrl, isSectionButtonReady, linkTutorialText, paintTutorialText, placeTutorialBlock, readTutorial, remapTutorialColors,
     remapSectionButtons, remapTutorialLinks, sectionButtonGroupClass, sectionHasImage, sectionIcons, sectionLayouts, tutorialDescriptionParts,
@@ -12,12 +12,12 @@ import { useWriteStore } from '../stores/write-store'
 
 const labels: Record<TutorialBlockKind, string> = {
     heading: '标题', text: '正文', image: '图片', link: '超链接',
-    button: '按钮', notice: '提示框', section: '板块', poster: '海报', source: '原有内容'
+    button: '按钮', notice: '提示框', section: '板块', poster: '海报', divider: '分隔线', source: '原有内容'
 }
 
 const tools = [
     ['heading', Type], ['text', Text], ['image', ImagePlus], ['link', Link2],
-    ['section', LayoutTemplate], ['poster', ImagePlus], ['button', Link2], ['notice', MessageSquare],
+    ['section', LayoutTemplate], ['poster', ImagePlus], ['button', Link2], ['notice', MessageSquare], ['divider', Minus],
 ] as const
 
 const layoutChoices = Object.keys(sectionLayouts) as SectionLayout[]
@@ -407,7 +407,7 @@ export function TutorialEditor({
     }
 
     function incomplete(block: CanvasBlock) {
-        if (block.original !== undefined) return false
+        if (block.original !== undefined || block.kind === 'divider') return false
         if (block.kind === 'section') {
             return !block.text.trim()
                 || Boolean(block.sectionButtons?.some(button => !isSectionButtonReady(button)))
@@ -528,6 +528,7 @@ export function TutorialEditor({
                                 {block.kind === 'heading' && <Editable as={headingTags[(block.level ?? 2) - 1] ?? 'h2'} label="标题" value={block.text} editable={selected}
                                     className="text-xl font-bold sm:text-2xl" color={block.color} onChange={changeText} />}
                                 {block.kind === 'text' && <Editable as="p" label="正文" value={block.text} editable={selected} multiline color={block.color} onChange={changeText} />}
+                                {block.kind === 'divider' && <hr className="my-4 border-base-content/25" />}
                                 {block.kind === 'notice' && <div className="rounded-xl border-l-4 border-warning bg-warning/10 px-3 py-2">
                                     <Editable as="p" label="提示内容" value={block.text} editable={selected} multiline color={block.color} onChange={changeText} />
                                 </div>}

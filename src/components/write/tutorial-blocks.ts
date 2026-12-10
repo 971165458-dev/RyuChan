@@ -1,6 +1,6 @@
 import { marked, type Token, type Tokens } from 'marked'
 
-export type TutorialBlockKind = 'heading' | 'text' | 'image' | 'link' | 'button' | 'notice' | 'section' | 'poster' | 'source'
+export type TutorialBlockKind = 'heading' | 'text' | 'image' | 'link' | 'button' | 'notice' | 'section' | 'poster' | 'divider' | 'source'
 
 export const sectionLayouts = {
     text: '纯文字',
@@ -294,8 +294,10 @@ function readSectionButtons(html?: string) {
 }
 
 function identify(token: Token): Omit<TutorialBlock, 'separator'> {
+    if (token.type === 'hr') return { kind: 'divider', text: '' }
     if (token.type === 'html') {
         const html = token.raw.replace(/<br\s*\/>/g, '<br>').replace(/(<img\b[^>]*?)\s*\/>/g, '$1>')
+        if (/^<hr\s*\/?>\s*$/i.test(html)) return { kind: 'divider', text: '' }
         const section = /^<section class="tutorial-section"><h2>([^<]*)<\/h2>(?:<p>((?:[^<]|<br>)*)<\/p>)?<\/section>\s*$/.exec(html)
         if (section) return { kind: 'section', text: decodeSectionText(section[1]), description: decodeSectionText(section[2] ?? '') }
         const layoutSection = layoutSectionPattern.exec(html)
@@ -429,6 +431,7 @@ function escapeText(text: string) {
 
 function format(block: TutorialBlock) {
     if (block.original !== undefined) return block.original
+    if (block.kind === 'divider') return '---'
 
     const plain = block.text.trim()
     const text = escapeText(plain)
@@ -506,7 +509,7 @@ export function writeTutorial(document: TutorialDocument, mdx = false) {
         if (!mdx || block.kind === 'source' || !body.startsWith('<')) return { block, body }
         return {
             block,
-            body: body.replace(/<br>/g, '<br />')
+            body: body.replace(/<(br|hr)\s*>/gi, (_, tag: string) => '<' + tag.toLowerCase() + ' />')
                 .replace(/<img\b[^>]*>/g, tag => tag.endsWith('/>') ? tag : tag.slice(0, -1) + ' />')
                 .replace(/{/g, '&#123;').replace(/}/g, '&#125;')
         }
