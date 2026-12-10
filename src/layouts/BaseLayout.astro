@@ -44,6 +44,7 @@ const bannerSubtitle = pageConfig?.subtitle || "";
   style="background-color: var(--custom-page-bg)"
   data-theme={SITE_THEME.light}
   data-theme-type="light"
+  data-without-banner={showBanner ? undefined : ""}
 >
   <head>
     <ClientRouter />
@@ -166,6 +167,16 @@ const bannerSubtitle = pageConfig?.subtitle || "";
     <MobileTOC headings={headings} showTOC={showTOC} />
     <!-- 其余脚本保持不变 -->
     <script define:vars={{ SITE_THEME }} is:inline>
+      document.addEventListener("astro:before-swap", (event) => {
+        const withoutBanner = document.documentElement.hasAttribute("data-without-banner");
+        const nextWithoutBanner = event.newDocument.documentElement.hasAttribute("data-without-banner");
+        if (withoutBanner !== nextWithoutBanner) {
+          // The browser rejects ready when this transition is deliberately skipped.
+          event.viewTransition.ready.catch(() => {});
+          event.viewTransition.skipTransition();
+        }
+      });
+
       document.addEventListener("astro:after-swap", () => {
         const storedTheme = localStorage.getItem("theme");
         const storedBannerMode = localStorage.getItem("banner-mode") || "normal";
