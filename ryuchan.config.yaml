@@ -113,7 +113,7 @@ user:
   footer:
     social: []
 comments:
-  enable: true
+  enable: false
   type: twikoo
   giscus:
     repo: kobaridev/gsc
