@@ -534,17 +534,17 @@ export function TutorialEditor({
                                 {block.kind === 'divider' && <hr className="my-4 border-base-content/25" />}
                                 {block.kind === 'video' && <>
                                     {selected && <label className="grid gap-1 text-sm">
-                                        视频链接
-                                        <input className="input input-bordered input-sm w-full" inputMode="url"
-                                            value={block.url ?? ''} placeholder="YouTube、哔哩哔哩、MP4 或 WebM 网址"
+                                        视频链接或嵌入代码
+                                        <textarea className="textarea textarea-bordered w-full resize-y" rows={3}
+                                            value={block.url ?? ''} placeholder="粘贴 Wave.video、YouTube、哔哩哔哩的链接或嵌入代码"
                                             onChange={event => change(block.id, { url: event.target.value })} />
                                     </label>}
                                     {selected && block.url?.trim() && !video && <p className="mt-2 text-sm text-error">
-                                        请使用 YouTube 视频页、哔哩哔哩完整视频页，或 MP4 / WebM 文件链接。
+                                        请粘贴支持的视频网址或嵌入代码，也支持 MP4 / WebM 直链。
                                     </p>}
                                     {video && <div className="article-video">
                                         {video.tag === 'iframe'
-                                            ? <iframe title={video.title} src={video.src} allow="encrypted-media; picture-in-picture"
+                                            ? <iframe title={video.title} src={video.src} allow="autoplay; encrypted-media; picture-in-picture"
                                                 allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
                                             : <video aria-label={video.title} src={video.src} controls playsInline preload="metadata" />}
                                     </div>}

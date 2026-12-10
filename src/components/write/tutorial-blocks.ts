@@ -298,13 +298,9 @@ function identify(token: Token): Omit<TutorialBlock, 'separator'> {
     if (token.type === 'html') {
         const html = token.raw.replace(/<br\s*\/>/g, '<br>').replace(/(<img\b[^>]*?)\s*\/>/g, '$1>')
         if (/^<hr\s*\/?>\s*$/i.test(html)) return { kind: 'divider', text: '' }
-        const videoHtml = /^<div class="article-video">([\s\S]*?)<\/div>\s*$/.exec(html)?.[1] ?? html
-        const videoTag = /^\s*<(iframe|video)\b([^<>]*)>\s*<\/\1>\s*$/i.exec(videoHtml)
-        const videoSrc = videoTag?.[2].match(/\ssrc\s*=\s*(?:"([^"]+)"|'([^']+)')/i)
-        if (videoSrc) {
-            const url = decodeSectionText(videoSrc[1] ?? videoSrc[2])
-            const player = resolveTutorialVideo(url)
-            if (player?.tag === videoTag?.[1].toLowerCase()) return { kind: 'video', text: '', url }
+        const media = readVideoSource(html)
+        if (media && resolveVideoUrl(media.url)?.tag === media.tag) {
+            return { kind: 'video', text: '', url: media.url }
         }
         const section = /^<section class="tutorial-section"><h2>([^<]*)<\/h2>(?:<p>((?:[^<]|<br>)*)<\/p>)?<\/section>\s*$/.exec(html)
         if (section) return { kind: 'section', text: decodeSectionText(section[1]), description: decodeSectionText(section[2] ?? '') }
@@ -426,8 +422,25 @@ export function canUseTutorialUrl(value: string, kind: 'link' | 'button' | 'imag
 
 type TutorialVideo = { tag: 'iframe' | 'video'; src: string; title: string }
 
+function readVideoSource(html: string) {
+    const markup = html.trim().replace(/\\(?=[<>])/g, '')
+    const element = /^(?:<div\b[^<>]*>\s*)*<(iframe|video)\b([^<>]*)>\s*<\/\1>(?:\s*<\/div>)*\s*$/i.exec(markup)
+    const src = element?.[2].match(/\ssrc\s*=\s*(?:"([^"]+)"|'([^']+)')/i)
+    if (!element || !src) return undefined
+    return {
+        tag: element[1].toLowerCase(),
+        url: decodeSectionText(src[1] ?? src[2]).trim().replace(/^https?\\:/i, scheme => scheme.replace('\\', '')),
+    }
+}
+
 export function resolveTutorialVideo(value: string): TutorialVideo | undefined {
-    const input = value.trim()
+    const media = readVideoSource(value)
+    if (!media) return resolveVideoUrl(value.trim())
+    const player = resolveVideoUrl(media.url)
+    return player?.tag === media.tag ? player : undefined
+}
+
+function resolveVideoUrl(input: string): TutorialVideo | undefined {
     if (!input || /[\\\u0000-\u001f\u007f]/.test(input)) return undefined
     if (input.startsWith('/') && !input.startsWith('//')) {
         if (/\.(mp4|webm)$/i.test(input.split(/[?#]/, 1)[0])) return { tag: 'video', src: input, title: '视频' }
@@ -443,6 +456,9 @@ export function resolveTutorialVideo(value: string): TutorialVideo | undefined {
     }
     const host = url.hostname
     const [, route, pathId] = url.pathname.split('/')
+    if (host === 'embed.wave.video' && /^\/[\w-]+\/?$/.test(url.pathname)) {
+        return { tag: 'iframe', title: 'Wave.video 视频', src: 'https://embed.wave.video' + url.pathname + url.search + url.hash }
+    }
     const youtubeHosts = ['youtube.com', 'www.youtube.com', 'm.youtube.com', 'youtu.be', 'www.youtube-nocookie.com', 'youtube-nocookie.com']
     if (youtubeHosts.includes(host)) {
         const id = host === 'youtu.be' ? route : route === 'watch' ? url.searchParams.get('v')
@@ -493,7 +509,7 @@ function format(block: TutorialBlock) {
         if (!player) return block.fallback ?? ''
         const src = encodeAttribute(player.src)
         const media = player.tag === 'iframe'
-            ? '<iframe src="' + src + '" title="' + player.title + '" loading="lazy" allow="encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>'
+            ? '<iframe src="' + src + '" title="' + player.title + '" loading="lazy" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>'
             : '<video src="' + src + '" controls playsinline preload="metadata"></video>'
         return '<div class="article-video">' + media + '</div>'
     }
