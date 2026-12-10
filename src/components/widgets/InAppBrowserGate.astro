@@ -1,6 +1,5 @@
 <style is:inline>
-  #in-app-browser-gate,
-  #in-app-browser-gate [hidden] {
+  #in-app-browser-gate {
     display: none !important;
   }
 
@@ -42,7 +41,6 @@
     margin: 0 0 16px;
   }
 
-  #in-app-browser-gate a,
   #in-app-browser-gate button {
     display: flex;
     width: 100%;
@@ -59,11 +57,6 @@
     font-weight: 600;
     text-decoration: none;
     cursor: pointer;
-  }
-
-  html[data-in-app-browser="android"] #in-app-browser-gate button {
-    background: transparent;
-    color: #356fb4;
   }
 
   #in-app-browser-gate input {
@@ -88,8 +81,7 @@
 <main id="in-app-browser-gate" aria-labelledby="browser-guide-title" data-pagefind-ignore>
   <section class="browser-guide-card">
     <h1 id="browser-guide-title">请在浏览器中打开</h1>
-    <p id="browser-guide-message">请复制下方链接，再粘贴到浏览器地址栏打开。</p>
-    <a id="browser-guide-open" hidden>用浏览器打开</a>
+    <p>请复制当前链接，然后打开手机浏览器，将链接粘贴到地址栏。</p>
     <button id="browser-guide-copy" type="button">复制链接</button>
     <label>
       当前链接
@@ -104,33 +96,17 @@
     const ua = navigator.userAgent;
     if (!/MicroMessenger|(?:^|[\s(])QQ(?:\/|\s|$)/i.test(ua)) return;
 
-    const android = /Android/i.test(ua);
-    const ios = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
-    document.documentElement.dataset.inAppBrowser = android ? "android" : ios ? "ios" : "other";
+    document.documentElement.dataset.inAppBrowser = "true";
 
-    const message = document.getElementById("browser-guide-message");
-    const open = document.getElementById("browser-guide-open");
     const copy = document.getElementById("browser-guide-copy");
     const field = document.getElementById("browser-guide-url");
     const status = document.getElementById("browser-guide-status");
     field.value = window.location.href;
 
-    if (android) {
-      message.textContent = "点击下方按钮打开浏览器。若未跳转，请点右上角「⋯」或「更多」，选择「在浏览器打开」，也可以复制链接。";
-      if (/^https?:$/.test(window.location.protocol)) {
-        open.href = "intent://" + field.value.replace(/^https?:\/\//i, "")
-          + "#Intent;scheme=" + window.location.protocol.slice(0, -1)
-          + ";action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;end";
-        open.hidden = false;
-      }
-    } else if (ios) {
-      message.textContent = "请复制当前链接，然后打开 Safari，将链接粘贴到地址栏。";
-    }
-
     copy.addEventListener("click", async () => {
       try {
         await navigator.clipboard.writeText(field.value);
-        status.textContent = ios ? "已复制，请在 Safari 地址栏粘贴打开。" : "已复制，请在浏览器地址栏粘贴打开。";
+        status.textContent = "已复制，请在浏览器地址栏粘贴打开。";
       } catch {
         field.focus();
         field.select();
