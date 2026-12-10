@@ -1,10 +1,11 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ElementType, type ReactNode } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { ArrowDown, ArrowUp, ImagePlus, LayoutTemplate, Link2, MessageSquare, Minus, Pencil, Text, Trash2, Type } from 'lucide-react'
+import { ArrowDown, ArrowUp, ImagePlus, LayoutTemplate, Link2, MessageSquare, Minus, Pencil, Text, Trash2, Type, Video } from 'lucide-react'
 import {
     canUseTutorialUrl, isSectionButtonReady, linkTutorialText, paintTutorialText, placeTutorialBlock, readTutorial, remapTutorialColors,
-    remapSectionButtons, remapTutorialLinks, sectionButtonGroupClass, sectionHasImage, sectionIcons, sectionLayouts, tutorialDescriptionParts,
+    remapSectionButtons, remapTutorialLinks, resolveTutorialVideo, sectionButtonGroupClass, sectionHasImage, sectionIcons, sectionLayouts,
+    tutorialDescriptionParts,
     validTutorialColor, writeTutorial,
     type SectionButton, type SectionIcon, type SectionLayout, type SectionTextAlign, type TutorialBlock, type TutorialBlockKind
 } from '../tutorial-blocks'
@@ -12,12 +13,12 @@ import { useWriteStore } from '../stores/write-store'
 
 const labels: Record<TutorialBlockKind, string> = {
     heading: '标题', text: '正文', image: '图片', link: '超链接',
-    button: '按钮', notice: '提示框', section: '板块', poster: '海报', divider: '分隔线', source: '原有内容'
+    button: '按钮', notice: '提示框', section: '板块', poster: '海报', divider: '分隔线', video: '视频', source: '原有内容'
 }
 
 const tools = [
     ['heading', Type], ['text', Text], ['image', ImagePlus], ['link', Link2],
-    ['section', LayoutTemplate], ['poster', ImagePlus], ['button', Link2], ['notice', MessageSquare], ['divider', Minus],
+    ['section', LayoutTemplate], ['poster', ImagePlus], ['button', Link2], ['notice', MessageSquare], ['divider', Minus], ['video', Video],
 ] as const
 
 const layoutChoices = Object.keys(sectionLayouts) as SectionLayout[]
@@ -408,6 +409,7 @@ export function TutorialEditor({
 
     function incomplete(block: CanvasBlock) {
         if (block.original !== undefined || block.kind === 'divider') return false
+        if (block.kind === 'video') return !resolveTutorialVideo(block.url ?? '')
         if (block.kind === 'section') {
             return !block.text.trim()
                 || Boolean(block.sectionButtons?.some(button => !isSectionButtonReady(button)))
@@ -484,6 +486,7 @@ export function TutorialEditor({
                         const kind = sectionHasImage(layout) ? 'image' : mediaKind(block.kind)
                         const colorable = block.kind === 'heading' || block.kind === 'text' || block.kind === 'notice' || block.kind === 'section'
                         const validUrl = Boolean(kind && block.url && canUseTutorialUrl(block.url, kind))
+                        const video = block.kind === 'video' ? resolveTutorialVideo(block.url ?? '') : undefined
                         const imageSrc = imageSource(block.url)
                         const icon = block.icon ?? 'info'
                         const isCustomIcon = layout === 'text-icon' && icon === 'custom'
@@ -529,6 +532,23 @@ export function TutorialEditor({
                                     className="text-xl font-bold sm:text-2xl" color={block.color} onChange={changeText} />}
                                 {block.kind === 'text' && <Editable as="p" label="正文" value={block.text} editable={selected} multiline color={block.color} onChange={changeText} />}
                                 {block.kind === 'divider' && <hr className="my-4 border-base-content/25" />}
+                                {block.kind === 'video' && <>
+                                    {selected && <label className="grid gap-1 text-sm">
+                                        视频链接
+                                        <input className="input input-bordered input-sm w-full" inputMode="url"
+                                            value={block.url ?? ''} placeholder="YouTube、哔哩哔哩、MP4 或 WebM 网址"
+                                            onChange={event => change(block.id, { url: event.target.value })} />
+                                    </label>}
+                                    {selected && block.url?.trim() && !video && <p className="mt-2 text-sm text-error">
+                                        请使用 YouTube 视频页、哔哩哔哩完整视频页，或 MP4 / WebM 文件链接。
+                                    </p>}
+                                    {video && <div className="article-video">
+                                        {video.tag === 'iframe'
+                                            ? <iframe title={video.title} src={video.src} allow="encrypted-media; picture-in-picture"
+                                                allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
+                                            : <video aria-label={video.title} src={video.src} controls playsInline preload="metadata" />}
+                                    </div>}
+                                </>}
                                 {block.kind === 'notice' && <div className="rounded-xl border-l-4 border-warning bg-warning/10 px-3 py-2">
                                     <Editable as="p" label="提示内容" value={block.text} editable={selected} multiline color={block.color} onChange={changeText} />
                                 </div>}

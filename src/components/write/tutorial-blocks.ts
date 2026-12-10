@@ -1,6 +1,6 @@
 import { marked, type Token, type Tokens } from 'marked'
 
-export type TutorialBlockKind = 'heading' | 'text' | 'image' | 'link' | 'button' | 'notice' | 'section' | 'poster' | 'divider' | 'source'
+export type TutorialBlockKind = 'heading' | 'text' | 'image' | 'link' | 'button' | 'notice' | 'section' | 'poster' | 'divider' | 'video' | 'source'
 
 export const sectionLayouts = {
     text: '纯文字',
@@ -298,6 +298,14 @@ function identify(token: Token): Omit<TutorialBlock, 'separator'> {
     if (token.type === 'html') {
         const html = token.raw.replace(/<br\s*\/>/g, '<br>').replace(/(<img\b[^>]*?)\s*\/>/g, '$1>')
         if (/^<hr\s*\/?>\s*$/i.test(html)) return { kind: 'divider', text: '' }
+        const videoHtml = /^<div class="article-video">([\s\S]*?)<\/div>\s*$/.exec(html)?.[1] ?? html
+        const videoTag = /^\s*<(iframe|video)\b([^<>]*)>\s*<\/\1>\s*$/i.exec(videoHtml)
+        const videoSrc = videoTag?.[2].match(/\ssrc\s*=\s*(?:"([^"]+)"|'([^']+)')/i)
+        if (videoSrc) {
+            const url = decodeSectionText(videoSrc[1] ?? videoSrc[2])
+            const player = resolveTutorialVideo(url)
+            if (player?.tag === videoTag?.[1].toLowerCase()) return { kind: 'video', text: '', url }
+        }
         const section = /^<section class="tutorial-section"><h2>([^<]*)<\/h2>(?:<p>((?:[^<]|<br>)*)<\/p>)?<\/section>\s*$/.exec(html)
         if (section) return { kind: 'section', text: decodeSectionText(section[1]), description: decodeSectionText(section[2] ?? '') }
         const layoutSection = layoutSectionPattern.exec(html)
@@ -416,6 +424,54 @@ export function canUseTutorialUrl(value: string, kind: 'link' | 'button' | 'imag
     }
 }
 
+type TutorialVideo = { tag: 'iframe' | 'video'; src: string; title: string }
+
+export function resolveTutorialVideo(value: string): TutorialVideo | undefined {
+    const input = value.trim()
+    if (!input || /[\\\u0000-\u001f\u007f]/.test(input)) return undefined
+    if (input.startsWith('/') && !input.startsWith('//')) {
+        if (/\.(mp4|webm)$/i.test(input.split(/[?#]/, 1)[0])) return { tag: 'video', src: input, title: '视频' }
+        return undefined
+    }
+
+    let url: URL
+    try {
+        url = new URL(input.startsWith('//') ? 'https:' + input : input)
+        if (!/^https?:$/.test(url.protocol) || url.username || url.password) return undefined
+    } catch {
+        return undefined
+    }
+    const host = url.hostname
+    const [, route, pathId] = url.pathname.split('/')
+    const youtubeHosts = ['youtube.com', 'www.youtube.com', 'm.youtube.com', 'youtu.be', 'www.youtube-nocookie.com', 'youtube-nocookie.com']
+    if (youtubeHosts.includes(host)) {
+        const id = host === 'youtu.be' ? route : route === 'watch' ? url.searchParams.get('v')
+            : ['embed', 'shorts', 'live'].includes(route) ? pathId : undefined
+        if (!id || !/^[\w-]{11}$/.test(id)) return undefined
+        const playerHost = host.endsWith('youtube-nocookie.com') ? 'www.youtube-nocookie.com' : 'www.youtube.com'
+        const start = url.searchParams.get('start') ?? url.searchParams.get('t')
+        return {
+            tag: 'iframe',
+            title: 'YouTube 视频',
+            src: 'https://' + playerHost + '/embed/' + id + (start && /^\d+$/.test(start) ? '?start=' + start : ''),
+        }
+    }
+    if (['bilibili.com', 'www.bilibili.com', 'm.bilibili.com', 'player.bilibili.com'].includes(host)) {
+        const id = route === 'video' ? pathId : undefined
+        const bvid = id ?? url.searchParams.get('bvid')
+        const aid = id?.match(/^av(\d+)$/i)?.[1] ?? url.searchParams.get('aid')
+        const params = new URLSearchParams({ autoplay: '0' })
+        if (bvid && /^BV[0-9a-z]{10}$/i.test(bvid)) params.set('bvid', bvid)
+        else if (aid && /^\d+$/.test(aid)) params.set('aid', aid)
+        else return undefined
+        const part = url.searchParams.get('p') ?? url.searchParams.get('page')
+        if (part && /^[1-9]\d*$/.test(part)) params.set('p', part)
+        return { tag: 'iframe', title: '哔哩哔哩视频', src: 'https://player.bilibili.com/player.html?' + params }
+    }
+    if (/\.(mp4|webm)$/i.test(url.pathname)) return { tag: 'video', src: url.href, title: '视频' }
+    return undefined
+}
+
 export function isSectionButtonReady(button: SectionButton) {
     return Boolean(button.text.trim()) && canUseTutorialUrl(button.url, 'button')
 }
@@ -432,6 +488,15 @@ function escapeText(text: string) {
 function format(block: TutorialBlock) {
     if (block.original !== undefined) return block.original
     if (block.kind === 'divider') return '---'
+    if (block.kind === 'video') {
+        const player = resolveTutorialVideo(block.url ?? '')
+        if (!player) return block.fallback ?? ''
+        const src = encodeAttribute(player.src)
+        const media = player.tag === 'iframe'
+            ? '<iframe src="' + src + '" title="' + player.title + '" loading="lazy" allow="encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>'
+            : '<video src="' + src + '" controls playsinline preload="metadata"></video>'
+        return '<div class="article-video">' + media + '</div>'
+    }
 
     const plain = block.text.trim()
     const text = escapeText(plain)
