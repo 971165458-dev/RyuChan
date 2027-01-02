@@ -1,6 +1,11 @@
 ---
 import { Icon } from 'astro-icon/components'
 import BaseLayout from '@/layouts/BaseLayout.astro'
+
+const resultFormats = [
+  { name: '格式1', labels: ['用户名：', '密码：', '邮箱：', '邮箱密码：', '2fa：'] },
+  { name: '格式2', labels: ['密保格式----', '朋友：', '工作：', '父母：', '生日：'] },
+]
 ---
 
 <BaseLayout title="账号解析器" showSidebar={false} showBanner={false} isIndexed={false}>
@@ -53,6 +58,14 @@ import BaseLayout from '@/layouts/BaseLayout.astro'
           <div><span class="status">解析结果</span><h2>可直接复制使用</h2></div>
           <Icon name="lucide:file-check-2" class="h-6 w-6 text-primary" />
         </div>
+        {resultFormats.map(({ name, labels }) => (
+          <div class="result-presets" role="group" aria-label={name}>
+            <span class="format-name">{name}</span>
+            {labels.map(label => (
+              <button type="button" class="secondary-button" value={label} title={`插入「${label}」`}>{label}</button>
+            ))}
+          </div>
+        ))}
         <textarea id="parser-output" rows="8" spellcheck="false" autocapitalize="off" autocorrect="off" aria-label="解析结果" aria-live="polite" placeholder="粘贴内容后点击“解析”"></textarea>
         <button id="copy-button" class="primary-button copy-button" type="button" hidden><Icon name="lucide:copy" class="h-4 w-4" /><span>复制结果</span></button>
       </section>
@@ -146,6 +159,14 @@ import BaseLayout from '@/layouts/BaseLayout.astro'
       copyButton.hidden = true
       input.focus()
     })
+    document.querySelectorAll<HTMLButtonElement>('.result-presets button').forEach(button => {
+      button.addEventListener('click', () => {
+        const position = output.selectionStart
+        output.focus()
+        output.setRangeText(button.value, position, position, 'end')
+        output.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+    })
     output.addEventListener('input', () => {
       copyButton.hidden = !output.value
     })
@@ -207,6 +228,10 @@ import BaseLayout from '@/layouts/BaseLayout.astro'
   button[hidden] { display: none; }
   .primary-button { color: oklch(var(--pc)); background: oklch(var(--p)); box-shadow: 0 8px 20px oklch(var(--p) / .2); }
   .secondary-button { color: oklch(var(--bc)); background: oklch(var(--bc) / .08); }
+  .result-presets { display: flex; flex-wrap: wrap; gap: .45rem; margin-bottom: .8rem; }
+  .format-name { flex-basis: 100%; font-size: .85rem; font-weight: 700; color: oklch(var(--p)); }
+  .result-presets button { padding: .5rem .7rem; min-height: 2.5rem; white-space: nowrap; }
+  .result-presets button:hover { background: oklch(var(--p) / .14); }
   button:active { transform: scale(.97); }
   .copy-button { margin-top: 1rem; }
   @media (max-width: 760px) { .parser-grid { grid-template-columns: 1fr; } .parser-hero { align-items: flex-start; flex-direction: column; } .hero-icon { width: 3.25rem; height: 3.25rem; } }
